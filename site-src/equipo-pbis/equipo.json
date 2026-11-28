@@ -40,6 +40,14 @@
     "origen_foto": "Foto aportada por el usuario; incorporada al HTML"
   },
   {
+    "area": "Coordinación",
+    "nombre_visible": "María Cristina Sánchez López",
+    "institucion": "Universidad de Murcia",
+    "foto": "assets/cristina-sanchez.png",
+    "perfil": "https://portalinvestigacion.um.es/investigadores/330777/detalle?lang=en_US",
+    "origen_foto": "https://portalinvestigacion.um.es/img/uploaded/D1A31667F27FC5151E1B2D267BA9638B.png"
+  },
+  {
     "area": "Cualitativo",
     "nombre_visible": "Patricia Román",
     "institucion": "Universidad Loyola",

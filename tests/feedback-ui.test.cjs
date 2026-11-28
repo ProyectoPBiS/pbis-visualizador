@@ -67,14 +67,14 @@ function fixture({endpoint = '', provider = 'service', fetchResult, holdWorker =
   const api = context.PbisFeedback;
   const choose = (rating, comment = '') => {radios.forEach(radio => {radio.checked = radio.value === String(rating);}); el('comment').value = comment;};
   const respond = (saved = true, emailStatus = 'accepted') => ({ok: true, status: 200, json: async () => ({saved, emailStatus})});
-  const open = (sheet, codes = {}) => api.open({sheet, classCode: 'AULA-1234567890abcdef12345678', studentCode: sheet === 'individual' ? '00012' : null, ...codes});
+  const open = (sheet, codes = {}) => api.open({scope: 'app', section: sheet === 'individual' ? 'relations' : sheet, sheet, classCode: 'AULA-1234567890abcdef12345678', studentCode: sheet === 'individual' ? '00012' : null, ...codes});
   return {api, open, el, choose, radios, downloads, fetchCalls, workers, timers, urls, respond,
     submit: () => el('form').dispatch('submit'), save: () => el('save').dispatch('click')};
 }
 
 function assertAnonymous(opinion) {
-  assert.deepEqual(Object.keys(opinion).sort(), ['classCode', 'comment', 'date', 'eventId', 'rating', 'role', 'sessionCode', 'sheet', 'studentCode', 'version']);
-  assert.doesNotMatch(JSON.stringify(opinion), /DO_NOT_SEND|username|studentName|center|groupName/);
+  assert.deepEqual(Object.keys(opinion).sort(), ['comment', 'date', 'eventId', 'kind', 'rating', 'role', 'scope', 'section', 'sessionCode', 'sheet', 'version']);
+  assert.doesNotMatch(JSON.stringify(opinion), /DO_NOT_SEND|username|studentName|center|groupName|classCode|studentCode|target/);
 }
 const success = status => ({ok: true, status: 200, json: async () => ({saved: true, emailStatus: status})});
 
@@ -95,18 +95,18 @@ test('section opinions and improvement drafts stay separate in memory until the 
 
 test('demo opinions stay in memory even when a feedback endpoint is configured',async()=>{
   const f=fixture({endpoint:'https://feedback.example/opinions',batchOnClose:true});
-  f.api.startSession('orientador',{demo:true});f.open('individual');f.choose(5,'Práctica');await f.submit();
+  f.api.startSession('orientador',{demo:true});f.open('individual',{scope:undefined});f.choose(5,'Práctica');await f.submit();
   assert.equal(f.fetchCalls.length,0);assert.equal(f.workers.length,0);
   assert.equal(f.api.sessionSnapshot().opinions.length,1);assert.match(f.el('status').textContent,/No se enviará/);
   f.api.reset();assert.equal(f.api.sessionSnapshot().opinions.length,0);
 });
 
-test('unadded drafts remain distinguishable, reopen with their original target, and require explicit discard',async()=>{
+test('unadded drafts remain distinguishable, reopen with their original app section, and require explicit discard',async()=>{
   const f=fixture({batchOnClose:true});f.api.startSession('orientador');f.open('individual',{studentCode:'00002'});
   f.choose('', 'Borrador pendiente');f.api.closeContext();assert.equal(f.api.draftCount(),1);
   assert.equal(f.api.sessionSnapshot().opinions.length,0);
   f.open('group');f.choose(4,'Otra ficha');await f.submit();
-  assert.equal(f.api.draftCount(),1);f.api.openDraft();assert.match(f.el('codes').textContent,/00002/);assert.equal(f.el('comment').value,'Borrador pendiente');
+  assert.equal(f.api.draftCount(),1);f.api.openDraft();assert.match(f.el('context').textContent,/Relaciones/);assert.doesNotMatch(f.el('codes').textContent,/00002/);assert.equal(f.el('comment').value,'Borrador pendiente');
   f.choose(3,'Borrador revisado');await f.submit();assert.equal(f.api.draftCount(),0);assert.equal(f.api.sessionSnapshot().opinions.length,2);
   const code=f.api.sessionSnapshot().sessionCode;f.api.acknowledge();assert.equal(f.api.sessionSnapshot().sessionCode,code);assert.equal(f.api.sessionSnapshot().opinions.length,0);
   f.open('group');f.choose('', 'A descartar');assert.equal(f.api.draftCount(),1);f.api.discardDrafts();assert.equal(f.api.draftCount(),0);assert.equal(f.fetchCalls.length,0);
@@ -115,7 +115,7 @@ test('unadded drafts remain distinguishable, reopen with their original target, 
 test('default offline UI makes no fetch and exports only the separate opinion record', async () => {
   const f = fixture(); f.api.startSession('tutor'); f.open('group');
   assert.equal(f.el('send').hidden, true);
-  assert.match(f.el('mode').textContent, /correo aún no está activado/);
+  assert.match(f.el('mode').textContent, /único correo al cerrar sesión/);
   f.choose(4, 'Más espacio entre tarjetas.');
   await f.submit();
   assert.equal(f.fetchCalls.length, 0);
@@ -301,37 +301,35 @@ test('an explicit new opinion gets a new event ID while the session Excel keeps 
   assert.deepEqual(f.workers[0].data.opinions, [first, second]);
 });
 
-test('drafts are isolated by exact classroom and student keys, with no names in the exported context', async () => {
-  const f = fixture(); f.api.startSession('orientador');
-  f.open('individual', {classCode: 'AULA-AAA', studentCode: '00001', studentName: 'DO_NOT_SEND_STUDENT'});
-  f.choose(2, 'Primera ficha de estudiante.'); await f.save();
-  assert.match(f.el('codes').textContent, /AULA-AAA.*00001/);
-  f.api.closeContext(); f.open('individual', {classCode: 'AULA-AAA', studentCode: '00002'});
-  assert.equal(f.el('comment').value, ''); assert.equal(f.el('comment').disabled, false);
-  f.choose(5, 'Segunda ficha de estudiante.'); await f.save();
-  f.api.closeContext(); f.open('individual', {classCode: 'AULA-BBB', studentCode: '00001'});
-  assert.equal(f.el('comment').value, ''); f.choose(4, 'Otra aula.'); await f.save();
-  f.api.closeContext(); f.open('individual', {classCode: 'AULA-AAA', studentCode: '00001'});
-  assert.equal(f.el('comment').value, 'Primera ficha de estudiante.'); assert.equal(f.el('comment').disabled, true);
-  const opinions = f.workers[2].data.opinions; assert.equal(opinions.length, 3); opinions.forEach(assertAnonymous);
-  assert.deepEqual(opinions.map(row => [row.classCode, row.studentCode]), [['AULA-AAA', '00001'], ['AULA-AAA', '00002'], ['AULA-BBB', '00001']]);
+test('real linked student and classroom feedback cannot open, send or export', async () => {
+  for (const batchOnClose of [false, true]) {
+    for (const sheet of ['group', 'individual']) {
+      const f = fixture({endpoint: 'https://feedback.example/opinions', batchOnClose});
+      f.api.startSession('orientador');
+      f.api.open({sheet, classCode: 'AULA-AAA', studentCode: '00001', target: {center: 'DO_NOT_SEND_CENTER', studentId: '00001'}});
+      assert.equal(f.el('dialog').open, false);
+      await f.submit(); await f.save();
+      assert.equal(f.fetchCalls.length, 0); assert.equal(f.workers.length, 0);
+      assert.equal(f.api.draftCount(), 0); assert.equal(f.api.sessionSnapshot().opinions.length, 0);
+    }
+  }
 });
 
-test('group opinions always omit the individual key even if a caller passes a student selection', async () => {
+test('app opinions ignore linked identifiers supplied by a caller', async () => {
   const f = fixture(); f.api.startSession('tutor');
-  f.open('group', {classCode: 'AULA-AAA', studentCode: '00001', center: 'DO_NOT_SEND_CENTER'});
+  f.open('group', {classCode: 'AULA-AAA', studentCode: '00001', center: 'DO_NOT_SEND_CENTER', target: {studentId: '00001'}});
   f.choose(5); await f.save();
   const opinion = f.workers[0].data.opinions[0]; assertAnonymous(opinion);
-  assert.equal(opinion.studentCode, null); assert.equal(opinion.classCode, 'AULA-AAA');
-  assert.match(f.el('codes').textContent, /Sin referencia a un estudiante/);
+  assert.equal(opinion.scope, 'app'); assert.equal(opinion.section, 'group');
+  assert.doesNotMatch(f.el('codes').textContent, /AULA-AAA|00001/);
 });
 
 test('Formspree sends only permitted opinion fields, requires explicit success and blocks a second submit', async () => {
  const f=fixture({endpoint:'https://formspree.io/f/mvkgydrn',provider:'formspree',fetchResult:async()=>({ok:true,status:200,json:async()=>({ok:true})})});
  f.api.startSession('tutor');f.open('individual');f.choose(4,'Prueba de claridad');await f.submit();await f.submit();
  assert.equal(f.fetchCalls.length,1);assertAnonymous(f.fetchCalls[0].payload);
- assert.equal(f.fetchCalls[0].payload.studentCode,'00012');assert.equal(f.fetchCalls[0].options.headers.Accept,'application/json');
- assert.match(f.el('status').textContent,/Formspree ha confirmado/);assert.match(f.el('mode').textContent,/sin Excel adjunto/);assert.equal(f.el('send').disabled,true);
+ assert.equal(f.fetchCalls[0].payload.scope,'app');assert.equal(f.fetchCalls[0].payload.studentCode,undefined);assert.equal(f.fetchCalls[0].options.headers.Accept,'application/json');
+ assert.match(f.el('status').textContent,/Formspree ha confirmado/);assert.match(f.el('mode').textContent,/único correo al cerrar sesión/);assert.equal(f.el('send').disabled,true);
  await f.save();assert.equal(f.downloads.length,1);
 });
 test('Formspree unconfirmed success does not mark the opinion as saved', async () => {

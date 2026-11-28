@@ -108,5 +108,10 @@
     "nombre": "Diego Jorrat",
     "archivo": "assets/diego-jorrat.png",
     "sha256": "fd04d287b195c746262da0525d4c92597b135edc453db3235b5e257ad63fef35"
+  },
+  {
+    "nombre": "María Cristina Sánchez López",
+    "archivo": "assets/cristina-sanchez.png",
+    "sha256": "a9470acb15ae6620eac00b4d54c05083d72afee0abbea94786e8b64e5b424ca6"
   }
 ]

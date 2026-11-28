@@ -53,16 +53,16 @@ test('relationships retain received counts, reciprocity and valid classroom mean
 test('bullying keeps each source and original answer separate, formats selections and escapes imported text',()=>{
  const html=studentReport({...base,bullying_autorreporte:'Sí',bullying_companeros_n:1,bullying_frecuencia:'Una o dos veces',bullying_dificultad:'Muy difícil',bullying_situaciones:'Insultos | Excluir <script>'});
  assert.match(html,/¿Se nombra como víctima\?<\/span><strong>SÍ/);
- assert.match(html,/¿Recibe nominaciones como víctima de bullying\?<\/span><strong>Sí, 1 compañero/);
+ assert.match(html,/¿Recibe nominaciones como víctima de bullying\?<\/span><strong>SÍ, 1 compañero/);
  assert.match(html,/<dd>Una o dos veces<\/dd>/);assert.match(html,/<dd>Muy difícil<\/dd>/);
  assert.match(html,/<dd>Insultos; Excluir &lt;script&gt;<\/dd>/);
  assert.doesNotMatch(html,/<script>|1 compañeros/);
- for(const n of [1,2,3])assert.ok(studentReport({...base,bullying_companeros_n:n}).includes('Sí, '+n+' compañero'));
+ for(const n of [1,2,3])assert.ok(studentReport({...base,bullying_companeros_n:n}).includes('SÍ, '+n+' compañero'));
 });
 test('nonrespondents retain received information, without inventing their answers',()=>{
  const html=studentReport({...base,Nombre:null,respondio:'No',crt_aciertos:3,crt_carrera_acierto:1,bullying_companeros_n:2,bullying_autorreporte:'Sí',bullying_frecuencia:'Una vez'});
  assert.match(html,/00001/);assert.match(html,/no ha realizado el test/);
- assert.match(html,/¿Se nombra como víctima\?<\/span><strong>Sin dato/);assert.match(html,/Sí, 2 compañeros/);
+ assert.match(html,/¿Se nombra como víctima\?<\/span><strong>Sin dato/);assert.match(html,/SÍ, 2 compañeros/);
  assert.doesNotMatch(html,/<h3>Bienestar<\/h3>|<h3>Test cognitivo<\/h3>/);assert.match(html,/<dd>Sin respuesta<\/dd>/);
  assert.doesNotMatch(html,/<dd>Una vez<\/dd>|answer-correct|NaN|Infinity/);
 });

@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const profiles=JSON.parse(read('data/profiles.json')),demo=JSON.parse(read('site/demo-data.json'));
 function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,protocol="https:"}={}){
- const elements=new Map(),fetches=[],navigations=[],listeners={};let opinions=[],demoMode=false,resets=0,feedbackTarget=null,now=Date.now(),interval,idCounter=0;
+ const elements=new Map(),fetches=[],navigations=[],listeners={};let opinions=[],sessionRole='tutor',demoMode=false,resets=0,feedbackTarget=null,now=Date.now(),interval,idCounter=0;
  class Clock extends Date{static now(){return now;}}
  class Element{
   constructor(id=''){this.id=id;this.value='';this.disabled=false;this.isConnected=true;this.dataset={};this.classList={add(){},remove(){},toggle(){}};this.listeners={};this.children=[];this.html='';}
@@ -20,21 +20,16 @@ function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,pr
  const body=new Element('body'),document={body,getElementById:id=>elements.get(id),querySelector:selector=>selector==='meta[name="pbis-distribution"]'?(distribution?{getAttribute:()=>distribution}:null):selector==='.brand-home'?elements.get('brand'):body,querySelectorAll:selector=>selector==='.brand-home'?[elements.get('brand')].filter(Boolean):[],createElement:()=>new Element(),addEventListener(){}};
  const table=(name,rows)=>{const headers=[...new Set(rows.flatMap(row=>Object.keys(row)))];return {name,rows:[headers,...rows.map(row=>headers.map(h=>row[h]??null))]};};
  class Worker{postMessage(){queueMicrotask(()=>this.onmessage({data:{sheets:[table('Datos',data.students),table('Grupos',data.groups)]}}));}terminate(){}}
- const context={Date:Clock,document,Worker,Blob,AbortController,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},console,setTimeout(){return 1},clearTimeout(){},setInterval(fn){interval=fn;},addEventListener(type,fn){listeners[type]=fn;},location:{hash:'',protocol,assign:url=>navigations.push(url)},PBIS_HOME:'index.html',PBIS_PROFILES:profiles,PBIS_DEMO_DATA:demo,PBIS_BATCH:{endpoint:'https://test.invalid/form'},PbisProtected:require('../src/protected-project.js'),PbisCore:require('../src/core.js'),PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisFeedbackModel:{...require('../src/feedback-model.js'),classCode:async()=> 'AULA-test',newId:()=> require('node:crypto').randomUUID()},PBIS_FEEDBACK:{version:'0.10.17',recipient:'pbis_usuario@outlook.es'},PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisReviewBatch:{studentCode:async(c,id)=>'coded-'+id,create:value=>({...value,message:'batch-test'})},PbisFeedback:{reset(){resets++;opinions=[];demoMode=false},open(value){feedbackTarget=value.scope==='app'?value:value.target},startSession(_role,{demo=false}={}){demoMode=demo},closeContext(){},sessionSnapshot:()=>({sessionCode:'00000000-0000-4000-8000-000000000001',opinions}),hasPending:()=>false,acknowledge(){opinions=[];}},fetch:async(url,options)=>{fetches.push({url,options});if(waitForSend)await waitForSend;return {ok:!failSend,status:failSend?500:200,json:async()=>({ok:!failSend})}}};
+ const context={Date:Clock,document,Worker,Blob,AbortController,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},console,setTimeout(){return 1},clearTimeout(){},setInterval(fn){interval=fn;},addEventListener(type,fn){listeners[type]=fn;},location:{hash:'',protocol,assign:url=>navigations.push(url)},PBIS_HOME:'index.html',PBIS_PROFILES:profiles,PBIS_DEMO_DATA:demo,PBIS_BATCH:{endpoint:'https://test.invalid/form'},PbisProtected:require('../src/protected-project.js'),PbisCore:require('../src/core.js'),PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisFeedbackModel:{...require('../src/feedback-model.js'),classCode:async()=> 'AULA-test',newId:()=> require('node:crypto').randomUUID()},PBIS_FEEDBACK:{version:'0.10.17',recipient:'pbis_usuario@outlook.es'},PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisReviewBatch:{studentCode:async(c,id)=>'coded-'+id,create:value=>({...value,message:'batch-test'})},PbisFeedback:{reset(){resets++;opinions=[];demoMode=false},open(value){feedbackTarget=value.scope==='app'?value:value.target},startSession(_role,{demo=false}={}){sessionRole=_role;demoMode=demo},closeContext(){},sessionSnapshot:()=>({sessionCode:'00000000-0000-4000-8000-000000000001',opinions}),hasPending:()=>false,acknowledge(){opinions=[];}},fetch:async(url,options)=>{fetches.push({url,options});if(waitForSend)await waitForSend;return {ok:!failSend,status:failSend?500:200,json:async()=>({ok:!failSend})}}};
  context.history={state:null,replaceState(value){this.state=value;},pushState(value){this.state=value;}};
  context.PBIS_PARSER='test worker';context.window=context;for(const file of ['lazy-resources.js','usage-terms.js','comparison.js','integration.js','private-charts.js','tutor-validation.js','app.js'])vm.runInNewContext(read('src/'+file),context);
  const el=id=>elements.get(id);
  const login=(username,password=profiles.find(p=>p.username===username).password)=>{el('username').value=username;el('password').value=password;el('login-terms').checked=true;el('login-form').onsubmit({preventDefault(){}});};
  const upload=async()=>{el('file-data').files=[{name:'datos.pbis',size:100,arrayBuffer:async()=>new ArrayBuffer(1)}];await el('file-data').onchange();el('sheet-data').value='Datos';el('show-reports').onclick();};
- // Inject a scoped opinion to test the retained delivery engine separately from the new review screen.
- const addOpinion=async()=>{
-  const filters=el('filters').innerHTML,course=filters.match(/<select id="course">[\s\S]*?value="([^"]+)" selected/)?.[1]||data.students[0].Curso;
-  const row=data.students.find(r=>r.Curso===course)||data.students[0];
-  feedbackTarget={center:row.Centro||row.Campus,course:row.Curso,group:row.Grupo,studentId:null,period:null};
-  opinions.push({eventId:'opinion-test',target:feedbackTarget,classCode:'AULA-test',studentCode:null,sheet:'group',rating:4,comment:'Prueba sin envío real'});context.PBIS_UPDATE_CLOSE?.();
- };
+ // Delivery regressions use general app feedback; linked assessments cannot leave the session.
+ const addOpinion=async()=>addAppOpinion('group','group',4,'Prueba sin envío real');
 
- const addAppOpinion=(sheet,section,rating,comment,kind='opinion')=>{opinions.push(context.PbisFeedbackModel.makeAppOpinion({scope:'app',sessionCode:'00000000-0000-4000-8000-000000000001',role:'tutor',sheet,section,rating,comment,kind,version:'0.10.17'}));context.PBIS_UPDATE_CLOSE?.();};
+ const addAppOpinion=(sheet,section,rating,comment,kind='opinion')=>{opinions.push(context.PbisFeedbackModel.makeAppOpinion({scope:'app',sessionCode:'00000000-0000-4000-8000-000000000001',role:sessionRole,sheet,section,rating,comment,kind,version:'0.10.17'}));context.PBIS_UPDATE_CLOSE?.();};
  return {el,login,upload,addOpinion,addAppOpinion,historyState:()=>({...context.history.state}),feedbackTarget:()=>feedbackTarget,fetches,navigations,demoMode:()=>demoMode,resets:()=>resets,listeners,tick:ms=>{now+=ms;return interval();},setFailSend:value=>{failSend=value;},setDraftCount:value=>{context.PbisFeedback.draftCount=()=>value;}};
 }
 
@@ -406,24 +401,17 @@ test('downloads use the packaged universal ZIP only for the unified website',()=
  assert.match(local.el('root').innerHTML,/https:\/\/proyectopbis.github.io\/pbis-visualizador\/downloads\/PBIS-Windows.zip/);
 });
 
-test('non-participation controls preserve a reason through navigation and send it with app feedback',async()=>{
+test('absence justifications are absent and app feedback contains no pupil data',async()=>{
  const f=fixture();f.login('tutoria1eso');await f.upload();f.el('tab-roster').onclick();
- const absent=demo.students.find(r=>r.Centro==='Centro 3705'&&r.Curso==='1.º ESO'&&r.Grupo==='A'&&r.respondio==='No');
- assert.match(f.el('report-content').innerHTML,new RegExp('data-roster-reason data-student-id="'+absent.ID+'"'));
- const label={hidden:true},text={value:'',setCustomValidity(){},focus(){}},summary={};
- const control={querySelector:s=>s==='.non-participation-detail'?label:text};
- const select={value:'absent_day',dataset:{studentId:absent.ID},closest:s=>s==='.non-participation-control'?control:{querySelector:()=>summary}};
- f.el('report-content').listeners.change({target:{closest:s=>s==='select[data-roster-reason]'?select:null}});
- assert.equal(summary.textContent,'Ausencia el día de la encuesta');
- f.el('tab-group').onclick();f.el('tab-roster').onclick();assert.match(f.el('report-content').innerHTML,/<option value="absent_day" selected>/);
+ assert.match(f.el('report-content').innerHTML,/NO HA REALIZADO EL TEST/);
+ assert.doesNotMatch(f.el('report-content').innerHTML,/data-roster-reason|non-participation-report/);
  f.addAppOpinion('roster','roster',null,'La lista se entiende bien');
- await f.el('logout').onclick();assert.equal(f.fetches.length,0);assert.match(f.el('review-preview-content').textContent,/Ausencia el día de la encuesta/);
+ await f.el('logout').onclick();assert.equal(f.fetches.length,0);
  await f.el('review-preview-send').onclick();assert.equal(f.fetches.length,1);assert.ok(f.el('login-form'));
  const payload=JSON.parse(f.fetches[0].options.body),bundle=JSON.parse(payload.feedback_json);
- assert.equal(bundle.schemaVersion,'pbis.session-feedback.v1');assert.equal(payload.recordCount,'2');
- assert.equal(bundle.parts[0].records[0].studentId,absent.ID);assert.equal(bundle.parts[0].records[0].nonParticipationReason,'absent_day');
- assert.equal(bundle.parts[1].records[0].comment,'La lista se entiende bien');
- assert.doesNotMatch(payload.feedback_json,/"Nombre"|password|bullying_companeros_n/);
+ assert.equal(bundle.schemaVersion,'pbis.app-feedback.v1');assert.equal(payload.recordCount,'1');
+ assert.equal(bundle.records[0].comment,'La lista se entiende bien');
+ assert.doesNotMatch(payload.feedback_json,/studentId|nonParticipation|sourceSha256|"Nombre"|password|bullying_companeros_n/);
 });
 
 test('PDF buttons expose only the current class, centre or individual report',async()=>{

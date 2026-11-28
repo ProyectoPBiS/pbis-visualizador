@@ -15,7 +15,7 @@ test('individual model uses reported nominations, abbreviated names and shared p
  const crt=s.sections.find(x=>x.title==='Test cognitivo');assert.equal(crt.cards[0].answer,'3 / 3');assert.match(crt.cards[0].detail,/Media de la clase: 3 \/ 3/);assert.equal(crt.cards[1].answer,'Acierto');
  const p=s.sections.find(x=>x.title==='Posición y mediación');assert.match(p.cards[0].answer,/2 compañeros opinan que es el más popular de la clase/);assert.match(p.cards[1].answer,/1 compañero opina que es el más central de la clase/);assert.doesNotMatch(JSON.stringify(p),/9,9|8,7/);
  const wellbeing=s.sections.find(x=>x.title==='Bienestar');assert.match(wellbeing.parts.map(p=>p.text).join(''),/y casi siempre se ha sentido solo/);assert.ok(wellbeing.parts.some(p=>p.text==='casi siempre'&&p.tone==='negative'));
- const b=s.sections.find(x=>x.title==='Bullying');assert.equal(b.cards[1].answer,'Sí, 2 compañeros');assert.match(b.questions[2].question,/tu colegio/);assert.equal(s.networkNote,'');assert.equal(JSON.stringify(input),before);
+ const b=s.sections.find(x=>x.title==='Bullying');assert.equal(b.cards[1].answer,'SÍ, 2 compañeros');assert.match(b.questions[2].question,/tu colegio/);assert.equal(s.networkNote,'');assert.equal(JSON.stringify(input),before);
 });
 test('PDF retains zero versus unanswered and missing values',()=>{
  const students=structuredClone(data.students);Object.assign(students[0],{respondio:'No',bullying_autorreporte:null,bullying_companeros_n:0,crt_aciertos:null,crt_carrera_acierto:null,felicidad:null,felicidad_centro:null,felicidad_diversion:null,felicidad_soledad:null});

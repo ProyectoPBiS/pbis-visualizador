@@ -52,7 +52,7 @@
     const freq=v=>validFrequency(v)?['nunca','casi nunca','algunas veces','casi siempre','siempre'][v]:'sin respuesta';
     const frequency=(v,reverse=false)=>({text:freq(v),emphasis:true,tone:!known(v)||v===2?'neutral':(reverse?v<=1:v>=3)?'positive':'negative'});
     const self=s=>s.respondio==='No'?'Sin dato':s.bullying_autorreporte??'Sin dato';
-    const peers=s=>known(s.bullying_companeros_n)?s.bullying_companeros_n===0?'No':'Sí, '+number(s.bullying_companeros_n)+' '+(s.bullying_companeros_n===1?'compañero':'compañeros'):'Sin dato';
+    const peers=s=>known(s.bullying_companeros_n)?s.bullying_companeros_n===0?'NO':'SÍ, '+number(s.bullying_companeros_n)+' '+(s.bullying_companeros_n===1?'compañero':'compañeros'):'Sin dato';
     const positiveClaim=(value,claim)=>known(value)?number(value)+' '+(value===1?'compañero opina':'compañeros opinan')+' que '+claim:'Sin dato';
     if(view==='student'){
       report.testStatus=r.respondio==='No'?'NO HA REALIZADO EL TEST':r.respondio!=='Sí'?'TEST INCOMPLETO':'';
@@ -83,7 +83,7 @@
         const value=r['crt_'+key+'_acierto'];return {...card(label,value===1?'Acierto':value===0?'Error':'Sin respuesta'),value};
       });
       section('Test cognitivo',[{...card('Preguntas acertadas',scale(r.crt_aciertos,3),'Media de la clase: '+scale(mean(classroom.filter(s=>s.respondio!=='No').map(s=>s.crt_aciertos)),3)),score:r.crt_aciertos,maximum:3},...crt]);
-      section('Bullying',[card('¿Se nombra como víctima?',self(r)==='No'?'NO':self(r)),card('¿Otros compañeros lo nombran como víctima?',peers(r)==='No'?'NO':peers(r))],{
+      section('Bullying',[card('¿Se nombra como víctima?',self(r)==='No'?'NO':self(r)==='Sí'?'SÍ':self(r)),card('¿Otros compañeros lo nombran como víctima?',peers(r)==='No'?'NO':peers(r))],{
         self:r.bullying_autorreporte,peerCount:r.bullying_companeros_n,
         questions:[
           card('En los últimos dos meses, ¿con qué frecuencia has visto o sabido que ocurren estas situaciones?',r.bullying_frecuencia||'Sin respuesta'),

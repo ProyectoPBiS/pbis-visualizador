@@ -114,32 +114,16 @@ async function enterDemo(guided=false){
 }
 async function reviewBatch(){
   if(demoSession)return null;
-  const {sessionCode,opinions}=window.PbisFeedback.sessionSnapshot();
-  const rated=rosterReviews.snapshot();
-  if(!rated.length&&!opinions.length)return null;
-  if(!dataset||!sessionCode||!profile)throw Error('La consulta ya no está disponible.');
-  const byId=new Map(dataset.students.map(row=>[row.ID,row]));
-  const roster=[];
-  for(const review of rated){
-    const row=byId.get(review.studentId);
-    if(!row)throw Error('Una valoración no corresponde a los datos actuales.');
-    const meta=dataset.groups.find(group=>group.Centro===row.Centro&&group.Curso===row.Curso&&group.Grupo===row.Grupo);
-    if(review.nonParticipation&&!window.PbisRosterReview.isNonRespondent(row))throw Error('El motivo de no participación solo corresponde a una encuesta sin responder.');
-    roster.push({target:{center:row.Centro,course:row.Curso,group:row.Grupo,studentId:row.ID,period:meta?.Periodo??null},values:row,reactions:review.reactions,confidence:review.confidence,...(review.nonParticipation?{nonParticipation:review.nonParticipation}:{})});
-  }
-  const appOnly=!rated.length&&opinions.every(opinion=>opinion.scope==='app');
-  const source=appOnly?null:{sha256:books.data.sha256,sheet:document.getElementById('sheet-data').value};
-  const signature=JSON.stringify({sessionCode,source,roster:roster.map(r=>({...r,values:Object.fromEntries(['respondio',...Object.values(window.PbisLinkedFeedback.fields).map(f=>f[0])].map(k=>[k,r.values[k]??null]))})),opinions});
+  // Student/class annotations never enter the outgoing batch or JSON export.
+  const {sessionCode,opinions:allOpinions}=window.PbisFeedback.sessionSnapshot();
+  const opinions=allOpinions.filter(opinion=>opinion.scope==='app');
+  if(!opinions.length){pendingReviewBatch=null;pendingReviewSignature=null;return null;}
+  if(!sessionCode||!profile)throw Error('La consulta ya no está disponible.');
+  const signature=JSON.stringify({sessionCode,opinions});
   if(pendingReviewBatch&&pendingReviewSignature===signature)return pendingReviewBatch;
-  if(pendingReviewBatch)closeEventId=null;
-  closeEventId??=window.PbisFeedbackModel.newId();
-  const options={eventId:closeEventId,username:profile.username,role:profile.role,sessionCode,source,version:window.PBIS_FEEDBACK.version,roster,opinions};
-  const applicationOpinions=opinions.filter(opinion=>opinion.scope==='app');
-  const linkedOpinions=opinions.filter(opinion=>opinion.scope!=='app');
-  const linkedBatch=appOnly?null:window.PbisLinkedFeedback.create({...options,opinions:linkedOpinions});
-  const batch=window.PbisFeedbackModel.makeSessionBatch({...options,opinions:applicationOpinions,linkedBatch});
-  pendingReviewBatch=batch;pendingReviewSignature=signature;
-  return batch;
+  closeEventId=window.PbisFeedbackModel.newId();
+  const batch=window.PbisFeedbackModel.makeAppBatch({eventId:closeEventId,username:profile.username,role:profile.role,sessionCode,version:window.PBIS_FEEDBACK.version,opinions});
+  pendingReviewBatch=batch;pendingReviewSignature=signature;return batch;
 }
 function closeStatus(message,failed=false,retryDestination=null){
   let box=document.getElementById('close-status');
@@ -159,7 +143,7 @@ function downloadReviewBatch(){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   closeStatus('Copia JSON preparada. Comprueba que se ha descargado; descargarla no envía las valoraciones.');
 }
-function reviewCount(){return rosterReviews.snapshot().reduce((total,entry)=>total+Object.keys(entry.reactions).length+(entry.confidence===null?0:1)+(entry.nonParticipation?1:0),0)+window.PbisFeedback.sessionSnapshot().opinions.length;}
+function reviewCount(){return window.PbisFeedback.sessionSnapshot().opinions.filter(opinion=>opinion.scope==='app').length;}
 function draftCount(){return window.PbisFeedback.draftCount?.()||0;}
 function hasSessionReviews(){return reviewCount()>0||draftCount()>0;}
 function updateCloseAction(){const button=document.getElementById('logout');if(!button||closing)return;const count=reviewCount(),drafts=draftCount();button.textContent='Cerrar sesión';button.setAttribute('aria-label',button.textContent);
@@ -186,7 +170,7 @@ async function showReviewPreview(destination=null){
     window.PbisFeedback.closeContext();
     const batch=await reviewBatch(),drafts=draftCount();if(!batch&&!drafts)return;
     const appOnly=!batch||batch.schemaVersion==='pbis.app-feedback.v1';
-    const disclosure=appOnly?'Todas tus aportaciones se reunirán en un único correo al equipo PBIS mediante Formspree. Incluye tu cuenta, rol, apartado, voto y comentario. No añade datos de estudiantes, el archivo ni contraseñas.':'Se enviará un único correo al equipo PBIS con tu cuenta, centro, aula, códigos de estudiante y motivos indicados, junto con las opiniones que hayas añadido. No se adjuntan nombres, contraseñas ni el Excel. Revisa el resumen antes de enviarlo.';
+    const disclosure=appOnly?'Todas tus aportaciones se reunirán en un único correo al equipo PBIS mediante Formspree. Incluye tu cuenta, rol, apartado, voto y comentario. No añade datos de estudiantes, el archivo ni contraseñas.':'Las anotaciones de alumnos y aulas son locales y no se envían.';
     document.getElementById('review-send-dialog')?.remove();
     const dialog=document.createElement('dialog');dialog.id='review-send-dialog';dialog.className='review-send-dialog';dialog.setAttribute('aria-labelledby','review-send-title');
     dialog.innerHTML=`<div class="feedback-heading"><h2 id="review-send-title">Revisa antes de enviar</h2><button type="button" class="quiet" id="review-preview-close">Volver a la consulta</button></div><p>${E(disclosure)}</p><p><button type="button" class="usage-link" data-usage-terms>Condiciones de uso y comunicación de datos</button></p><p>Destino: ${E(window.PBIS_FEEDBACK.recipient)} · ${E(batch?.recordCount||0)} registros.</p>${drafts?`<p role="alert">Tienes ${drafts} opiniones sin añadir. Revísalas o descártalas antes de enviar.</p><div class="review-send-actions"><button id="review-draft-open" type="button" class="btn secondary">Revisar borrador</button><button id="review-draft-discard" type="button" class="quiet">Descartar borradores</button></div>`:''}<pre id="review-preview-content"></pre><div class="review-send-actions"><button id="review-preview-send" type="button" class="btn" ${!batch||drafts?'disabled':''}>${destination?'Enviar y cerrar sesión':'Enviar valoraciones'}</button><button id="review-preview-save" type="button" class="btn secondary" ${!batch||drafts?'disabled':''}>Guardar copia JSON</button>${destination?'<button id="review-preview-discard" type="button" class="quiet">Cerrar sin enviar</button>':''}</div><p class="subtle">${destination?'Cerrar sin enviar elimina las valoraciones de esta sesión.':'Tras el envío podrás seguir consultando las fichas.'} La copia JSON permite conservar este resumen si no puedes enviarlo.</p>`;
@@ -212,6 +196,7 @@ async function closeWithReviews(destination='login',keepOpen=false){
   try{
     const batch=await reviewBatch();
     if(!batch){await finish(completedPractice?'Práctica completada. Has cerrado la sesión: las fichas se han retirado y las valoraciones de práctica se han eliminado.':demoSession?'Demo cerrada. Las valoraciones de práctica se han eliminado.':undefined,closeDestination);return;}
+    if(batch.schemaVersion!=='pbis.app-feedback.v1')throw Error('El envío de datos de alumnos o aulas está desactivado.');
     pendingReviewBatch=batch;
     if(!window.PBIS_BATCH?.endpoint)throw Error('El correo de cierre no está configurado.');
     closeStatus('Enviando las valoraciones de esta sesión…');
@@ -224,7 +209,7 @@ async function closeWithReviews(destination='login',keepOpen=false){
     const receipt=await response.json();
     if(sendGeneration!==generation)return;
     if(receipt.ok!==true)throw Error('Formspree no ha confirmado el registro.');
-    if(keepOpen){rosterReviews.clear();navigationSnapshots=[];relationshipReach='school';networkScope='group';window.PbisFeedback.acknowledge();pendingReviewBatch=null;pendingReviewSignature=null;closeEventId=null;renderReport();closeStatus('Formspree ha confirmado el registro. Puedes seguir consultando. El aviso por correo puede tardar.');}
+    if(keepOpen){window.PbisFeedback.acknowledge();pendingReviewBatch=null;pendingReviewSignature=null;closeEventId=null;renderReport();closeStatus('Formspree ha confirmado el registro. Puedes seguir consultando. El aviso por correo puede tardar.');}
     else await finish('Formspree ha confirmado el registro. El aviso por correo puede tardar.',closeDestination);
   }catch(error){
     if(!profile||sendGeneration!==generation)return;
@@ -611,8 +596,10 @@ function overviewReport(rows,meta,isCenter=false){
  const rates=scopeRates(rows),schoolRates=reference?scopeRates(centerRows):null;
  const relationComparison=(key,label)=>{
   const value=rates[key],ref=schoolRates?.[key],delta=value==null||ref==null?null:(Math.round(value*10)-Math.round(ref*10))/10;
-  const narrative=delta===null?'Sin respuestas suficientes para comparar':delta===0?'Esta clase está en la media del colegio':`Esta clase está ${number(Math.abs(delta))} ${Math.abs(delta)===1?'punto':'puntos'} por ${delta>0?'encima':'debajo'} de la media`;
-  return `<div class="overview-relation-comparison"><h4>${E(label)}</h4><p>${E(narrative)}</p><div class="overview-reference">Clase: <strong>${value==null?'Sin dato':number(value)+' %'}</strong>${ref==null?'':` · Colegio: <strong>${number(ref)} %</strong>`}</div></div>`;
+  const narrative=delta===null?'Sin datos para comparar':delta===0?'En la media del colegio':`${delta>0?'Más':'Menos'} ${label.toLocaleLowerCase('es')} que la media del colegio`;
+  const tone=delta===null||delta===0?'neutral':((key==='positivePercent')===(delta>0)?'positive':'negative');
+  return `<div class="overview-relation-comparison"><div><h4>${E(label)}</h4><div class="overview-reference">Clase: <strong>${value==null?'Sin dato':number(value)+' %'}</strong> · Colegio: <strong>${ref==null?'Sin dato':number(ref)+' %'}</strong></div></div><p class="relation-comparison-badge ${tone}">${E(narrative)}</p></div>`;
+
  };
 
  const relationships=(isCenter?(rates.responses&&rates.positive!=null?`<p class="overview-narrative">De media, cada alumno nombra <strong>${number(rates.positive/rates.responses)} relaciones positivas</strong> y señala <strong>${number(rates.negative/rates.responses)} relaciones negativas</strong>.</p>`:'<p class="overview-muted">Sin respuestas de relaciones disponibles.</p>'):relationComparison('positivePercent','Relaciones positivas')+relationComparison('negativePercent','Relaciones negativas'))+`<div class="overview-count-list">${count('con_reciprocas','Con alguna amistad recíproca',mutualKnown?UI.filter(rows,'con_reciprocas',relationshipReach).length:null)}${count('sin_reciprocas','Sin amistad recíproca',mutualKnown?UI.filter(rows,'sin_reciprocas',relationshipReach).length:null)}${count('sin_respuesta_relaciones','Sin respuesta de relaciones',UI.filter(rows,'sin_respuesta_relaciones',relationshipReach).length)}</div>`;
@@ -652,9 +639,9 @@ function cellTone(value,kind){
   if(kind==='happiness')return 'tone-neutral';
   return 'tone-neutral';
 }
-function classCell(value,kind,unit='',missingLabel='Datos insuficientes'){
+function classCell(value,kind,unit='',missingLabel='Datos insuficientes',tone=null){
   const content=value==null?E(missingLabel):`${kind==='self'?E(value):number(value)}${unit}`;
-  return `<span data-value-kind="${kind}" class="class-value ${cellTone(value,kind)}">${content}</span>`;
+  return `<span data-value-kind="${kind}" class="class-value ${tone||cellTone(value,kind)}">${content}</span>`;
 }
 const reviewChoices=[['sorpresa','😮','Me sorprende']];
 const rosterColumns=[
@@ -669,22 +656,20 @@ const rosterColumns=[
 function reviewCell(row,column,rowIndex){
  const [key,label,field,kind]=column,value=['bullying_self','bullying_out'].includes(key)&&row.respondio==='No'?null:row[field];
  const missing=row.respondio==='No'&&['bullying_self','bullying_out','happiness','friendship_out','rejection_out'].includes(key)?'No respondió':'Datos insuficientes';
- return classCell(value,kind,key==='happiness'&&value!=null?' / 10':'',missing);
+ const comparative=['happiness','friendship_out','friendship_in','rejection_out','rejection_in'].includes(key);
+ let tone=null;
+ if(comparative){
+   const peers=dataset.students.filter(peer=>peer.Campus===row.Campus&&peer.Curso===row.Curso&&peer.Grupo===row.Grupo&&(!['happiness','friendship_out','rejection_out'].includes(key)||peer.respondio!=='No'));
+   const values=peers.map(peer=>peer[field]).filter(Number.isFinite),mean=values.length?values.reduce((sum,n)=>sum+n,0)/values.length:null;
+   const delta=Number.isFinite(value)&&mean!==null?Math.round(value*10)-Math.round(mean*10):null;
+   tone=delta===null||delta===0?'tone-comparison-neutral':((!key.startsWith('rejection'))===(delta>0)?'tone-comparison-positive':'tone-comparison-negative');
+ }
+ return classCell(value,kind,key==='happiness'&&value!=null?' / 10':'',missing,tone);
 }
 
 const confidenceLabel=value=>value===null?'Sin valorar':`${value>0?'+':''}${number(value)}`;
-function nonParticipationCell(row){
-  const entry=rosterReviews.get(row.ID).nonParticipation;
-  const person=row.Nombre||`código ${row.ID}`;
-  return `<div class="non-participation-control"><label><span>Motivo de no participación</span><select data-roster-reason data-student-id="${E(row.ID)}" aria-label="${E(`Motivo de no participación de ${person}`)}"><option value="">Seleccionar motivo</option>${Object.entries(window.PbisRosterReview.nonParticipationReasons).map(([value,label])=>`<option value="${value}" ${entry?.reason===value?'selected':''}>${E(label)}</option>`).join('')}</select></label><label class="non-participation-detail" ${entry?.reason==='other'?'':'hidden'}><span>Especifica el motivo</span><textarea data-roster-reason-detail data-student-id="${E(row.ID)}" rows="3" maxlength="300" ${entry?.reason==='other'?'required':''} aria-label="${E(`Otro motivo de no participación de ${person}`)}" placeholder="Describe brevemente el motivo, sin nombres ni detalles personales.">${E(entry?.detail||'')}</textarea><small>Máximo 300 caracteres.</small></label></div>`;
-}
-function nonParticipationReport(row){
-  const entry=rosterReviews.get(row.ID).nonParticipation;
-  const label=entry?window.PbisRosterReview.nonParticipationReasons[entry.reason]:'Indicar motivo';
-  return `<details class="non-participation-report"><summary>${E(label)}</summary>${nonParticipationCell(row)}<p>${demoSession?"Práctica: no se enviará.":"Se enviará al cerrar sesión."}</p></details>`;
-}
 function confidenceCell(row){
-  if(window.PbisRosterReview.isNonRespondent(row))return nonParticipationCell(row);
+  if(window.PbisRosterReview.isNonRespondent(row))return '<span class="class-value tone-missing">No respondió</span>';
   const value=rosterReviews.get(row.ID).confidence;
   const person=row.Nombre||`código ${row.ID}`;
   return `<div class="confidence-control"><input type="range" min="-5" max="5" step="0.1" value="${value??0}" data-roster-confidence data-student-id="${E(row.ID)}" aria-label="${E(`Confianza en los datos de ${person}, de menos cinco a más cinco`)}"><div class="confidence-scale"><span>−5</span><span>0</span><span>+5</span></div><div class="confidence-result"><output aria-live="polite">${confidenceLabel(value)}</output><button type="button" class="confidence-clear" data-roster-clear data-student-id="${E(row.ID)}" aria-label="Quitar valoración de confianza de ${E(person)}" ${value===null?'hidden':''}>Quitar</button></div></div>`;
@@ -696,8 +681,8 @@ function rosterReport(rows){
   const ordered=window.PbisRosterReview.sortRows(rows,rosterSort,rosterReviews);if(resultFilter?.scope==='center'&&rosterSort.key==='student')ordered.sort((a,b)=>{const stage=r=>/PRIMARIA/i.test(r.Curso)?1:/ESO|SECUNDARIA/i.test(r.Curso)?2:3;return stage(a)-stage(b)||(parseInt(a.Curso)||0)-(parseInt(b.Curso)||0)||a.Grupo.localeCompare(b.Grupo,'es',{numeric:true});});
   const sortHeader=(key,label)=>{const active=rosterSort.key===key;const direction=active?rosterSort.direction:'none';const arrow=active?(direction==='asc'?'↑':'↓'):'↕';return `<th scope="col" aria-sort="${direction==='asc'?'ascending':direction==='desc'?'descending':'none'}"><button type="button" class="roster-sort" data-roster-sort="${key}" aria-label="Ordenar por ${E(label)}" title="Ordenar por ${E(label)}">${E(label)} <span aria-hidden="true">${arrow}</span></button></th>`;};
   const header=rosterColumns.map(([key,label])=>sortHeader(key,label)).join('');
-  const body=ordered.map((row,rowIndex)=>`<tr data-student-id="${E(row.ID)}" ${matched.has(row.ID)?'':'hidden'} class="${window.PbisRosterReview.isNonRespondent(row)?'roster-no-response':''}"><th scope="row"><button type="button" class="student-link" data-student-id="${E(row.ID)}">${E(row.Nombre||row.ID)}${resultFilter?.scope==='center'?`<span class="roster-class">${E(row.Curso)} · Aula ${E(row.Grupo)}</span>`:''}${window.PbisRosterReview.isNonRespondent(row)?'<small class="participation-tag">NO HA REALIZADO EL TEST</small>':''}</button>${window.PbisRosterReview.isNonRespondent(row)?nonParticipationReport(row):''}</th>${rosterColumns.map(column=>`<td><span class="roster-cell-label">${E(column[1])}</span>${reviewCell(row,column,rowIndex)}</td>`).join('')}</tr>`).join('');
-  return `<article class="report">${reportHero(resultFilter?.scope==='center'?selection.center:`${selection.course} · ${selection.group}`,`${rows.length} estudiantes · ${selection.center}`,resultFilter?.scope==='center'?'Lista del centro':'Lista de aula')}<div class="report-body"><div class="roster-search-bar"><label class="field" for="roster-search">Buscar estudiante<input id="roster-search" type="search" autocomplete="off" placeholder="Nombre o código" value="${E(rosterQuery)}" aria-describedby="roster-search-status"></label><button id="roster-search-clear" class="quiet" type="button" ${rosterQuery.trim()?'':'hidden'}>Borrar búsqueda</button></div><p id="roster-search-status" class="roster-search-status" role="status" aria-live="polite">${rosterQuery.trim()?`${matched.size} de ${rows.length} estudiantes`:''}</p><div class="roster-mobile-sort"><label for="roster-sort-select">Ordenar por<select id="roster-sort-select" aria-label="Ordenar por">${[['student','Nombre y Apellidos'],...rosterColumns.map(([key,label])=>[key,label])].map(([key,label])=>`<option value="${key}" ${rosterSort.key===key?'selected':''}>${E(label)}</option>`).join('')}</select></label><button id="roster-sort-direction" class="quiet" type="button">${rosterOrderLabel()}</button></div><div class="roster-scroll" tabindex="0" aria-label="Resultados de estudiantes"><table class="roster-table"><thead><tr>${sortHeader('student','Nombre y Apellidos')}${header}</tr></thead><tbody>${body}</tbody></table></div><p id="roster-search-empty" class="roster-search-empty" ${matched.size?'hidden':''}>No hay coincidencias en esta lista. Prueba otro nombre o código.</p></div></article>`;
+  const body=ordered.map((row,rowIndex)=>`<tr data-student-id="${E(row.ID)}" ${matched.has(row.ID)?'':'hidden'} class="${window.PbisRosterReview.isNonRespondent(row)?'roster-no-response':''}"><th scope="row"><button type="button" class="student-link" data-student-id="${E(row.ID)}">${E(row.Nombre||row.ID)}${resultFilter?.scope==='center'?`<span class="roster-class">${E(row.Curso)} · Aula ${E(row.Grupo)}</span>`:''}${window.PbisRosterReview.isNonRespondent(row)?'<small class="participation-tag">NO HA REALIZADO EL TEST</small>':''}</button></th>${rosterColumns.map(column=>`<td><span class="roster-cell-label">${E(column[1])}</span>${reviewCell(row,column,rowIndex)}</td>`).join('')}</tr>`).join('');
+  return `<article class="report">${reportHero(resultFilter?.scope==='center'?selection.center:`${selection.course} · ${selection.group}`,`${rows.length} estudiantes · ${selection.center}`,resultFilter?.scope==='center'?'Lista del centro':'Lista de aula')}<div class="report-body"><p class="roster-reference-note">Relaciones en el colegio · Colores de bienestar y relaciones respecto a la media de su clase completa. Verde: mayor bienestar o más buenas relaciones, o menos malas relaciones; coral: lo contrario. Crema: en la media o sin datos para comparar.</p><p class="roster-reference-note">Las anotaciones de alumnos son locales: no se envían y se eliminan al cerrar la sesión.</p><div class="roster-search-bar"><label class="field" for="roster-search">Buscar estudiante<input id="roster-search" type="search" autocomplete="off" placeholder="Nombre o código" value="${E(rosterQuery)}" aria-describedby="roster-search-status"></label><button id="roster-search-clear" class="quiet" type="button" ${rosterQuery.trim()?'':'hidden'}>Borrar búsqueda</button></div><p id="roster-search-status" class="roster-search-status" role="status" aria-live="polite">${rosterQuery.trim()?`${matched.size} de ${rows.length} estudiantes`:''}</p><div class="roster-mobile-sort"><label for="roster-sort-select">Ordenar por<select id="roster-sort-select" aria-label="Ordenar por">${[['student','Nombre y Apellidos'],...rosterColumns.map(([key,label])=>[key,label])].map(([key,label])=>`<option value="${key}" ${rosterSort.key===key?'selected':''}>${E(label)}</option>`).join('')}</select></label><button id="roster-sort-direction" class="quiet" type="button">${rosterOrderLabel()}</button></div><div class="roster-scroll" tabindex="0" aria-label="Resultados de estudiantes"><table class="roster-table"><thead><tr>${sortHeader('student','Nombre y Apellidos')}${header}</tr></thead><tbody>${body}</tbody></table></div><p id="roster-search-empty" class="roster-search-empty" ${matched.size?'hidden':''}>No hay coincidencias en esta lista. Prueba otro nombre o código.</p></div></article>`;
 }
 function rosterOrderLabel(){return rosterSort.key==='student'?(rosterSort.direction==='asc'?'A → Z':'Z → A'):(rosterSort.direction==='asc'?'Menor → mayor':'Mayor → menor');}
 function bindRosterSort(){
@@ -732,29 +717,10 @@ function updateRosterOrder(){
 }
 function rosterReviewChange(event){
   if(!dataset)return;
-  const select=event.target.closest('select[data-roster-reason]');
-  if(select){
-    const row=dataset.students.find(row=>row.ID===select.dataset.studentId&&row.Campus===selection.center);
-    if(!window.PbisRosterReview.isNonRespondent(row))return;
-    rosterReviews.setNonParticipation(row.ID,select.value||null);
-    const summary=select.closest('.non-participation-report')?.querySelector('summary');
-    if(summary)summary.textContent=window.PbisRosterReview.nonParticipationReasons[select.value]||'Indicar motivo';
-    const control=select.closest('.non-participation-control'),label=control.querySelector('.non-participation-detail'),text=control.querySelector('textarea');
-    label.hidden=select.value!=='other';text.value='';text.required=!label.hidden;text.setCustomValidity(text.required?'Especifica el motivo.':'');
-    if(!label.hidden)text.focus();
-    updateCloseAction();return;
-  }
   if(event.target.matches('input[data-roster-confidence]')&&rosterSort.key==='confidence')updateRosterOrder();
 }
 function rosterReviewInput(event){
   if(!dataset)return;
-  const text=event.target.closest('textarea[data-roster-reason-detail]');
-  if(text){
-    const row=dataset.students.find(row=>row.ID===text.dataset.studentId&&row.Campus===selection.center);
-    if(!window.PbisRosterReview.isNonRespondent(row)||rosterReviews.get(row.ID).nonParticipation?.reason!=='other')return;
-    rosterReviews.setNonParticipation(row.ID,'other',text.value);
-    text.setCustomValidity(text.value.trim()?'':'Especifica el motivo.');updateCloseAction();return;
-  }
   const slider=event.target.closest('input[data-roster-confidence]');
   if(!slider||!currentRows().some(row=>row.ID===slider.dataset.studentId&&!window.PbisRosterReview.isNonRespondent(row)))return;
   const value=Math.round(Number(slider.value)*10)/10;
@@ -829,14 +795,14 @@ function studentReport(r,classRows=[r],visibleRows=classRows){
   const count=value=>value==null?'Sin dato':`${number(value)} ${value===1?'compañero':'compañeros'}`;
   const stat=(question,value,note='')=>`<div class="student-reference-stat"><span>${E(question)}</span><strong>${E(value)}</strong>${note?`<small>${E(note)}</small>`:''}</div>`;
   const card=(title,content,kind)=>available[{bullying:'bullying',relations:'relationships',position:'position',wellbeing:'wellbeing',mediation:'mediation',cognitive:'cognitive'}[kind.split(' ')[0]]]?`<section class="overview-card student-reference-${kind}"><h3>${E(title)}</h3>${content}</section>`:'';
-  const line=(question,value,maximum,average,narrative,unit='')=>{
+  const line=(question,value,maximum,average,narrative,unit='',lowerIsBetter=false)=>{
     const limit=Math.max(1,maximum,value??0,average??0),pct=v=>Math.max(0,Math.min(100,100*v/limit));
-    return `<div class="student-reference-measure"><h4>${E(question)}</h4><div class="student-reference-track" role="img" aria-label="${E(question)}: ${value==null?'Sin dato':E(number(value)+unit)}; media de su clase: ${average==null?'Sin dato':E(number(average)+unit)}; escala 0 a ${number(limit)}${unit===' %'?' %':''}">${average==null?'':`<i style="left:${pct(average)}%" title="Media de su clase: ${number(average)}${E(unit)}"></i>`}${value==null?'':`<b style="left:${pct(value)}%"></b>`}</div><div class="student-reference-values"><strong>${value==null?'Sin dato':E(number(value)+unit)}</strong><span>Media de su clase: ${average==null?'Sin dato':E(number(average)+unit)}</span></div><p>${E(narrative)}</p></div>`;
+    return `<div class="student-reference-measure${lowerIsBetter?' lower-is-better':''}"><h4>${E(question)}</h4><div class="student-reference-track" role="img" aria-label="${E(question)}: ${value==null?'Sin dato':E(number(value)+unit)}; media de su clase: ${average==null?'Sin dato':E(number(average)+unit)}; escala 0 a ${number(limit)}${unit===' %'?' %':''}">${average==null?'':`<i style="left:${pct(average)}%" title="Media de su clase: ${number(average)}${E(unit)}"></i>`}${value==null?'':`<b style="left:${pct(value)}%"></b>`}</div><div class="student-reference-values"><strong>${value==null?'Sin dato':E(number(value)+unit)}</strong><span>Media de su clase: ${average==null?'Sin dato':E(number(average)+unit)}</span></div><p>${E(narrative)}</p></div>`;
   };
   const maxCount=field=>Math.max(1,...classRows.map(row=>row[field]).filter(Number.isFinite));
   const reciprocity=row=>row.respondio!=='No'&&Number.isFinite(row.amistad_declarada_n)&&row.amistad_declarada_n>0&&Number.isFinite(row.amistad_reciproca_n)?100*row.amistad_reciproca_n/row.amistad_declarada_n:null;
   const reciprocalValues=classRows.map(reciprocity).filter(Number.isFinite),reciprocalMean=reciprocalValues.length?reciprocalValues.reduce((a,b)=>a+b,0)/reciprocalValues.length:null;
-  const relations=line('¿Tiene amigos?',r.amistad_recibida_n,maxCount('amistad_recibida_n'),mean('amistad_recibida_n'),r.amistad_recibida_n==null?'Sin respuestas de relaciones de sus compañeros.':`${count(r.amistad_recibida_n)} ${r.amistad_recibida_n===1?'señala':'señalan'} tener una buena relación con esta persona.`)+line('¿Recibe rechazo?',r.rechazo_recibido_n,maxCount('rechazo_recibido_n'),mean('rechazo_recibido_n'),r.rechazo_recibido_n==null?'Sin respuestas de relaciones de sus compañeros.':`${count(r.rechazo_recibido_n)} ${r.rechazo_recibido_n===1?'señala':'señalan'} tener una mala relación con esta persona.`)+line('¿Sus amistades son recíprocas?',reciprocity(r),100,reciprocalMean,!answered||r.amistad_declarada_n==null||r.amistad_reciproca_n==null?'No consta su respuesta a la pregunta de relaciones.':r.amistad_declarada_n===0?'No ha declarado elecciones de amistad.':`${number(r.amistad_reciproca_n)} de ${number(r.amistad_declarada_n)} ${r.amistad_declarada_n===1?'elección de amistad tiene':'elecciones de amistad tienen'} correspondencia registrada.`,' %');
+  const relations=line('¿Tiene amigos?',r.amistad_recibida_n,maxCount('amistad_recibida_n'),mean('amistad_recibida_n'),r.amistad_recibida_n==null?'Sin respuestas de relaciones de sus compañeros.':`${count(r.amistad_recibida_n)} ${r.amistad_recibida_n===1?'señala':'señalan'} tener una buena relación con esta persona.`)+line('¿Recibe rechazo?',r.rechazo_recibido_n,maxCount('rechazo_recibido_n'),mean('rechazo_recibido_n'),r.rechazo_recibido_n==null?'Sin respuestas de relaciones de sus compañeros.':`${count(r.rechazo_recibido_n)} ${r.rechazo_recibido_n===1?'señala':'señalan'} tener una mala relación con esta persona.`,'',true)+line('¿Sus amistades son recíprocas?',reciprocity(r),100,reciprocalMean,!answered||r.amistad_declarada_n==null||r.amistad_reciproca_n==null?'No consta su respuesta a la pregunta de relaciones.':r.amistad_declarada_n===0?'No ha declarado elecciones de amistad.':`${number(r.amistad_reciproca_n)} de ${number(r.amistad_declarada_n)} ${r.amistad_declarada_n===1?'elección de amistad tiene':'elecciones de amistad tienen'} correspondencia registrada.`,' %');
   const position=field=>r[field]==null?'Sin respuestas de sus compañeros':r[field]>0?`Top ${1+classRows.filter(row=>Number.isFinite(row[field])&&row[field]>r[field]).length} de la clase`:'Sin nominaciones registradas';
   const positioning=stat('Consideran que es popular',count(r.popularidad_reportada_n),position('popularidad_reportada_n'))+stat('Consideran que es central',count(r.centralidad_reportada_n),position('centralidad_reportada_n'));
   const words=['nunca','casi nunca','algunas veces','casi siempre','siempre'];
@@ -847,7 +813,7 @@ function studentReport(r,classRows=[r],visibleRows=classRows){
   const crt=answered?r.crt_aciertos:null;
   const cognitive=line('Preguntas acertadas',crt??null,3,mean('crt_aciertos'),'',' / 3')+`<div class="student-question-results">${['carrera','emilia','biblioteca'].map((key,i)=>{const value=answered?r['crt_'+key+'_acierto']:null;return `<div><span>${['Carrera','Emilia','Biblioteca'][i]}</span><strong class="${value===1?'answer-correct':value===0?'answer-incorrect':'answer-missing'}">${value===1?'Acierto':value===0?'Error':'Sin respuesta'}</strong></div>`;}).join('')}</div>`;
   const bullyingQuestions=[['En los últimos dos meses, ¿con qué frecuencia has visto o sabido que ocurren estas situaciones?','bullying_frecuencia'],['Cuando esto ocurre, ¿hasta qué punto crees que resulta difícil defenderse o conseguir que esas situaciones paren?','bullying_dificultad'],['¿Qué situaciones de estas has visto o crees que ocurren en tu colegio?','bullying_situaciones']];
-  const bullying=`<div class="student-bullying-sources">${stat('¿Se nombra como víctima?',self==null?'Sin dato':self==='Sí'?'SÍ':'NO')}${stat('¿Recibe nominaciones como víctima de bullying?',peerCount==null?'Sin dato':peerCount>0?'Sí, '+count(peerCount):'NO')}</div><div class="student-bullying-answers"><h4>La opinión de ${E(name)} sobre el bullying</h4><dl>${bullyingQuestions.map(([question,field])=>`<div><dt>${E(question)}</dt><dd>${E(answered&&r[field]?String(r[field]).replace(/\s*\|\s*/g,'; '):'Sin respuesta')}</dd></div>`).join('')}</dl></div>`;
+  const bullying=`<div class="student-bullying-sources">${stat('¿Se nombra como víctima?',self==null?'Sin dato':self==='Sí'?'SÍ':'NO')}${stat('¿Recibe nominaciones como víctima de bullying?',peerCount==null?'Sin dato':peerCount>0?'SÍ, '+count(peerCount):'NO')}</div><div class="student-bullying-answers"><h4>La opinión de ${E(name)} sobre el bullying</h4><dl>${bullyingQuestions.map(([question,field])=>`<div><dt>${E(question)}</dt><dd>${E(answered&&r[field]?String(r[field]).replace(/\s*\|\s*/g,'; '):'Sin respuesta')}</dd></div>`).join('')}</dl></div>`;
   return `<article class="report">${reportHero(name,`${r.Curso} · ${r.Grupo}${answered?'':' · NO HA REALIZADO EL TEST'}`,'Ficha de estudiante')}<div class="report-body student-brief student-reference"><div class="student-reference-navigation"><button id="back-to-roster" class="quiet back-list" type="button">← Volver a la lista</button><div><button id="previous-student" class="quiet" type="button" ${classRows.length<2?'disabled':''}>← Anterior</button><button id="next-student" class="quiet" type="button" ${classRows.length<2?'disabled':''}>Siguiente →</button></div></div>${answered?'':'<p class="student-unanswered-note">Este estudiante no ha realizado el test. Las nominaciones recibidas proceden de las respuestas de sus compañeros.</p>'}<div class="student-reference-grid${['bullying','relationships','wellbeing','position','mediation','cognitive'].some(key=>!available[key])?' has-missing-cards':''}">${card('Bullying',bullying,'bullying'+(self==='Sí'||peerCount>0?' has-mentions':''))}${card('Relaciones de amistad y negativas',relations,'relations')}${card('Posición',positioning,'position')}${card('Bienestar',`<div class="student-reference-score">${!answered||r.felicidad==null?'Sin dato':`${number(r.felicidad)} <small>/ 10</small>`}</div>${wellbeing}`,'wellbeing')}${card('Mediador',mediation,'mediation')}${card('Test cognitivo',cognitive,'cognitive')}</div>${Object.values(available).some(Boolean)?'':'<p class="overview-muted">Sin datos disponibles para esta ficha.</p>'}${studentNetworkSection(C.studentNetwork(visibleRows,r.ID))}</div></article>`;
 }
 

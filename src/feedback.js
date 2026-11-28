@@ -38,7 +38,7 @@
   }
   function render() {
     const d = current(); if (!d || !session) return;
-    if(config.batchOnClose)dialog.querySelector('.feedback-privacy').textContent=session.demo?'La demo usa datos simulados. Tus marcas y comentarios de práctica no salen del navegador y se eliminan al salir.':'Se enviarán tu cuenta, rol, centro, curso, aula, código original del estudiante, valoraciones, comentarios y motivos de no participación. Las reacciones de la lista incluyen el valor del indicador valorado. Se añade una huella del archivo para vincular los registros. No se adjuntan nombres ni el Excel completo. Puedes revisarlas antes de enviar. Tras 15 minutos sin actividad se intenta enviar lo añadido y cerrar la sesión; los borradores requieren revisión.';
+    if(config.batchOnClose)dialog.querySelector('.feedback-privacy').textContent=session.demo?'La demo usa datos simulados. Tus marcas y comentarios de práctica no salen del navegador y se eliminan al salir.':'Las anotaciones vinculadas a estudiantes y aulas no se envían. Solo permanecen en esta sesión.';
     el('context').textContent = `${names[context.sheet]} · ${session.role === 'tutor' ? 'Tutoría' : 'Orientación'}`;
     el('codes').textContent = context.target ? `${context.target.center} · ${context.target.course} · ${context.target.group}${context.studentCode !== null ? ' · Código de estudiante: '+context.studentCode : ' · Opinión sobre la ficha'}` : `Código del aula: ${context.classCode}${context.studentCode !== null ? ' · Código de estudiante: '+context.studentCode : ' · Sin referencia a un estudiante'}`;
     radios.forEach(r=>{r.checked=r.value===d.rating;r.disabled=!!d.opinion||d.busy;});
@@ -58,7 +58,7 @@
       el('context').textContent=context.sheet===context.section?M.sections[context.section]:`${names[context.sheet]} · ${M.sections[context.section]}`;
       el('codes').textContent='';
       el('mode').textContent=session.demo?'Solo práctica: no se envía ningún correo.':'Se reunirá con tus otras aportaciones en un único correo al cerrar sesión. También se intentará enviar tras 15 min sin actividad. Necesita conexión.';
-      dialog.querySelector('.feedback-privacy').textContent='El equipo PBIS recibirá mediante Formspree tu cuenta, rol, código de sesión, apartado, voto y comentario, con la fecha y versión. No se añaden datos de estudiantes, el archivo ni contraseñas. Hasta confirmar el envío, las aportaciones solo están en esta sesión.';
+      dialog.querySelector('.feedback-privacy').textContent='El equipo PBIS recibirá mediante Formspree tu cuenta, rol, código de sesión, apartado, voto y comentario, con la fecha y versión. No se añaden datos de estudiantes, el archivo ni contraseñas. No escribas nombres ni información personal del alumnado en el comentario. Hasta confirmar el envío, las aportaciones solo están en esta sesión.';
     }
     el('comment-option').textContent=context.scope==='app'&&d.kind!=='opinion'?'Necesario':'Opcional';
     el('kind-label').hidden=context.scope!=='app';el('kind').value=d.kind;el('kind').disabled=!!d.opinion||d.busy;
@@ -119,6 +119,7 @@
   }
   async function send(event) {
     event.preventDefault();const d=current(),ticket=epoch;if(!d||d.busy||d.saved)return;
+    if(context?.scope!=='app'&&!session?.demo){d.status='Las anotaciones de alumnos y aulas no se envían.';render();return;}
     if(config.batchOnClose||session?.demo){
       try{if(!opinion())return;d.saved=true;d.status=session.demo?'Opinión de práctica añadida. No se enviará.':'Opinión añadida. Se incluirá en el correo al cerrar sesión.';render();window.PBIS_UPDATE_CLOSE?.();}
       catch(error){d.status=error.message;render();}
@@ -169,6 +170,7 @@
     closeContext(){if(dialog.open)dialog.close();},
     open(value){
       if(!session||!value||!Object.hasOwn(names,value.sheet))return;
+      if(value.scope!=='app'&&!session.demo)return;
       if(value.scope==='app'){
         const next={scope:'app',sheet:value.sheet,section:value.section};
         M.makeAppOpinion({...next,sessionCode:session.code,role:session.role,kind:'opinion',rating:1,comment:'',version:config.version});
