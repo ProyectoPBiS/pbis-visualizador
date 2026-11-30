@@ -25,7 +25,7 @@ try{
  await login(teacher.username,teacher.password,first.project);await checkViews(false);assert.match(await page.locator('.protected-watermark').innerText(),/1ESOA/);await logout();
  await login('orientacion',first.orientation.password,first.project);await checkViews(false,true);await page.locator('#admin-project').click();await page.locator('#admin-pdf-all').check();
  const second=await generateProject(page,out,'permisos-v2'),nextTeacher=second.accounts.find(a=>a.username===teacher.username);
- await page.locator('#admin-pdf-all').uncheck();assert.equal(await page.locator('#admin-download').isVisible(),false);
+ await page.locator('#admin-pdf-all').uncheck();assert.equal(await page.locator('#admin-recovery').isVisible(),false);
  for(const width of [390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.locator('.protected-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));await page.locator('#admin-pdf-all').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,'permiso-movil-'+width+'.png')});}
  await page.locator('.protected-dialog [data-close]').click();await logout();
  await login(nextTeacher.username,nextTeacher.password,second.project);await checkViews(true);await page.locator('#export-pdf').click();assert.equal(await page.locator('#pdf-dni').count(),1);await page.locator('#pdf-dni').fill('12345678Z');

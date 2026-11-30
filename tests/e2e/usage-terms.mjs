@@ -47,7 +47,7 @@ try{
  await page.locator('#admin-project').click();await page.locator('#admin-file').setInputFiles(path.join(root,'data/examples/datos_evaluacion.xlsx'));
  await page.locator('#admin-source-status').filter({hasText:'estudiantes preparados'}).waitFor();
  assert.equal(await page.locator('#admin-terms').isChecked(),false);await page.locator('#admin-build').click();
- assert.equal(await page.locator('#admin-download').isVisible(),false);assert.match(await page.locator('#admin-status').textContent(),/Confirma/);
+ assert.equal(await page.locator('#admin-recovery').isVisible(),false);assert.match(await page.locator('#admin-status').textContent(),/Confirma/);
  await page.locator('#admin-terms').check();await page.locator('#admin-pdf-all').check();assert.equal(await page.locator('#admin-terms').isChecked(),false);
  await page.locator('#admin-terms').check();await page.locator('[name=allowed]').first().uncheck();assert.equal(await page.locator('#admin-terms').isChecked(),false);await page.locator('[name=allowed]').first().check();
  const generated=await generateProject(page,out,'proyecto-sintetico');await page.locator('.project-admin [data-close]').click();await page.locator('#logout').click();

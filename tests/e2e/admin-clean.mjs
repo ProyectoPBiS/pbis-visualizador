@@ -23,7 +23,7 @@ try{
  assert.doesNotMatch(await page.locator('.project-admin').innerText(),removed);
  assert.equal(await page.locator('#admin-dni,#admin-add').count(),0);assert.equal(await page.locator('[name=allowed]:checked').count(),27);await page.locator('#admin-pdf-all').check();
  const ordinary=await build('centro.pbis');const teacher=ordinary.accounts.find(a=>a.username==='1ESOA');assert.equal((await P.open(await fs.readFile(ordinary.project),teacher.username,teacher.password)).grant.canExportPdf,true);
- for(const width of [1280,390,320]){await page.setViewportSize({width,height:1050});await page.locator('#admin-build').scrollIntoViewIfNeeded();assert.ok(await page.locator('.project-admin').evaluate(d=>d.scrollWidth<=d.clientWidth+1));await page.screenshot({path:path.join(out,'admin-'+width+'.png')});}
+ for(const width of [1280,390,320]){await page.setViewportSize({width,height:1050});await page.locator('#admin-project-download').scrollIntoViewIfNeeded();assert.ok(await page.locator('.project-admin').evaluate(d=>d.scrollWidth<=d.clientWidth+1));await page.screenshot({path:path.join(out,'admin-'+width+'.png')});}
  await login('direccion-local');assert.equal(await page.locator('#configure-audit').count(),1);await loadAdmin();
  assert.equal(await page.locator('#admin-endpoint').count(),1);await page.locator('#admin-endpoint').fill(endpoint);
  assert.doesNotMatch(await page.locator('.project-admin').innerText(),removed);
