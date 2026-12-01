@@ -45,8 +45,8 @@ await page.route('**/*',async route=>{
  if(url==='https://formspree.io/f/mvkgydrn'){sent.push(request.postDataJSON());return route.fulfill({status:sent.length===1?503:200,contentType:'application/json',body:JSON.stringify({ok:sent.length!==1})});}
  external.push(url);return route.abort();
 });
-async function demo(url){await page.goto(url);if(await page.locator('#start-tour-login').isVisible())await page.locator('#start-tour-login').click();await page.locator('#tab-group:enabled').waitFor();assert.equal(await page.locator('#tour-panel').count(),0);assert.equal(await page.locator('#course').inputValue(),'1.º ESO');assert.equal(await page.locator('#group').inputValue(),'A');}
-async function login(account){await page.locator('#username').fill(account.username);await page.locator('#password').fill(account.password);await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();}
+async function demo(url){await page.goto(url);if(await page.locator('#entry-demo').isVisible())await page.locator('#entry-demo').click();await page.locator('#tab-group:enabled').waitFor();assert.equal(await page.locator('#tour-panel').count(),0);assert.equal(await page.locator('#course').inputValue(),'1.º ESO');assert.equal(await page.locator('#group').inputValue(),'A');}
+async function login(account){await page.locator('#choose-coordinator').click();await page.locator('#username').fill(account.username);await page.locator('#password').fill(account.password);await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();await page.locator('#coordinator-results').click();}
 async function upload(){await page.locator('#file-data').setInputFiles(path.join(root,'data/examples/datos_evaluacion.xlsx'));await page.locator('#sheet-data').selectOption('Datos');await page.locator('#show-reports').click();}
 try{
  await demo(origin+'/PBIS.html');
@@ -74,19 +74,14 @@ try{
  await page.locator('#logout').click();assert.equal(sent.length,0);
  const profiles=JSON.parse(fs.readFileSync(path.join(root,'data/profiles.json'),'utf8'));
  for(const account of profiles){
-  await page.goto(origin+'/PBIS.html');await login(account);
-  assert.equal(await page.locator('#tab-center').count(),account.role==='orientador'?1:0);
-  const permitted=C.scopeRows(sourceStudents,account);
-  await upload();
-  if(permitted.length){
-   await page.locator('#report-content .report').waitFor();
-   if(account.role==='tutor')assert.deepEqual(await page.locator('#course option').allTextContents(),[account.course]);
-  }else{
-   await page.locator('#import-error').filter({hasText:'No hay estudiantes del curso o aula asignados'}).waitFor();
-   assert.equal(await page.locator('#tab-roster').isDisabled(),true);
-   assert.equal(await page.locator('#report-content .report').count(),0);
+  await page.goto(origin+'/PBIS.html');
+  if(account.role==='tutor'){
+   // Legacy static accounts must no longer grant Excel access. Protected scopes are checked in protected.mjs.
+   await page.locator('#choose-tutor').click();await page.locator('#username').fill(account.username);await page.locator('#password').fill(account.password);await page.locator('#login-terms').check();
+   await page.locator('#tutor-project').setInputFiles(path.join(root,'data/examples/datos_evaluacion.xlsx'));await page.locator('#login-form button[type=submit]').click();
+   await page.locator('#login-error').filter({hasText:'Excel no sirve'}).waitFor();assert.equal(await page.locator('#report-content').count(),0);continue;
   }
-  await page.locator('#logout').click();
+  await login(account);assert.equal(await page.locator('#tab-center').count(),1);await upload();await page.locator('#report-content .report').waitFor();await page.locator('#logout').click();
  }
  // Restored non-participation report: real UI, entirely synthetic Excel and intercepted mail.
  const absent=classRows.find(r=>r.respondio==='No'),sampleBook=X.utils.book_new();
@@ -105,7 +100,7 @@ try{
  await page.locator('[data-app-feedback=roster]').click();await page.locator('#feedback-comment').fill('La lista se entiende bien.');await page.locator('#feedback-send').click();await page.locator('#feedback-close').click();
  await page.locator('#logout').click();await page.locator('#review-send-dialog').waitFor();assert.doesNotMatch(await page.locator('#review-preview-content').innerText(),/Ausencia|Código de estudiante/);assert.match(await page.locator('#review-preview-content').innerText(),/La lista se entiende bien/);assert.equal(sent.length,0);
  await page.locator('#review-preview-send').click();await page.locator('#close-status').filter({hasText:'No se ha podido confirmar'}).waitFor();assert.equal(sent.length,1);assert.equal(await page.locator('#tab-roster').count(),1);
- await page.locator('#close-status').getByRole('button',{name:'Revisar y reintentar',exact:true}).click();await page.locator('#review-preview-send').click();await page.locator('#login-form').waitFor();assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);
+ await page.locator('#close-status').getByRole('button',{name:'Revisar y reintentar',exact:true}).click();await page.locator('#review-preview-send').click();await page.locator('#choose-coordinator').waitFor();assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);
  const bundle=JSON.parse(sent[1].feedback_json);assert.equal(bundle.schemaVersion,'pbis.app-feedback.v1');assert.equal(sent[1].recordCount,'1');
  assert.doesNotMatch(sent[1].feedback_json,/studentId|nonParticipation|sourceSha256|password|"Nombre"|"Apellidos"|bullying_companeros_n/);
  await page.context().setOffline(true);await demo(pathToFileURL(path.join(root,'release/PBIS.html')).href);

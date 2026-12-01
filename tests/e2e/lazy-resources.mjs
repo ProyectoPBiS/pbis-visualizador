@@ -30,8 +30,8 @@ try{
  await page.goto(origin+'/PBIS.html');
  const workerRequests=kind=>requests.filter(r=>r.url.includes('/workers/'+kind+'.'));
  assert.equal(workerRequests('parser').length,0);assert.equal(workerRequests('pdf').length,0);
- await page.locator('#username').fill('orientacion');await page.locator('#password').fill('FRJ508');
- await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();
+ await page.locator('#choose-coordinator').click();await page.locator('#username').fill('orientacion');await page.locator('#password').fill('FRJ508');
+ await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();await page.locator('#coordinator-results').click();
  const excel=path.join(root,'data/examples/datos_evaluacion.xlsx');
  await page.locator('#file-data').setInputFiles(excel);
  await page.locator('#import-error').filter({hasText:'Comprueba la conexión'}).waitFor();

@@ -30,7 +30,7 @@ function accountType(a){const type=a.accountType||(a.username==='orientacion'||i
 function watermarkLabel(a){if(a.role==='orientador')return '';return accountType(a)==='classroom'?normalizeUser(a.username):maskDni(a.username);}
 function randomInt(n){const limit=Math.floor(4294967296/n)*n;let v;do{v=new DataView(bytes(4).buffer).getUint32(0);}while(v>=limit);return v%n;}
 function password(){const first=randomInt(animals.length);let second;do{second=randomInt(animals.length);}while(second===first);return animals[first]+String(randomInt(100)).padStart(2,'0')+animals[second];}
-function validPassword(value,role){if(typeof value!=='string'||value.length>100)return false;return role==='orientador'&&value==='FRJ508'||new RegExp('^('+animals.join('|')+')\\d{2}('+animals.join('|')+')$').test(value);}
+function validPassword(value,role){if(typeof value!=='string'||value.length>100)return false;return role==='orientador'?value.length>0:new RegExp('^('+animals.join('|')+')\\d{2}('+animals.join('|')+')$').test(value);}
 function endpoint(value){if(!value)return '';if(typeof value!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))fail('Usa la dirección /exec del receptor de Google Apps Script.');return value;}
 function pdfPermission(value,fallback){if(value===undefined)return fallback;if(typeof value!=='boolean')fail('El permiso de descarga PDF no es válido.');return value;}
 // Containers created before per-account PDF permissions keep their behaviour.
@@ -106,7 +106,7 @@ async function build({data,center,accounts,previous=null,auditEndpoint='',onProg
   const canExportPdf=pdfPermission(input.canExportPdf,old?pdfPermission(old.canExportPdf,true):role==='orientador');
   const changing=typeof input.password==='string'&&input.password.length>0;
   if(!changing&&!old)fail('Falta una contraseña.');
-  if(changing&&!validPassword(input.password,role))fail('La contraseña debe usar dos animales de la lista y dos cifras, por ejemplo Toro05Leon.');
+  if(changing&&!validPassword(input.password,role))fail(role==='orientador'?'La contraseña de orientación debe tener entre 1 y 100 caracteres.':'La contraseña del tutor debe usar dos animales de la lista y dos cifras, por ejemplo Toro05Leon.');
   const verifier=changing?await digest(p.projectId+'\npassword\n'+input.password):old.verifier;
   if(passwords.has(verifier))fail('Cada cuenta debe tener una contraseña diferente.');passwords.add(verifier);
   const locator=await digest(p.projectId+'\n'+username),accessKey=changing?b64(bytes(32)):old.accessKey,salt=changing?b64(bytes(16)):old.salt;

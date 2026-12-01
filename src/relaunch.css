@@ -85,7 +85,7 @@ dialog{overscroll-behavior:contain}
 
 /* Keep the identity consistent in legacy cards without changing their data. */
 :root{--navy:#2b211d;--slate:#6b5b51;--lime-soft:#f8efe4;--overlay:#2b211d88;--soft-shadow:#5a36251a;--indicator-gradient:linear-gradient(90deg,#f7e6de,#ea8366,#a9442a)}
-.report .summary-heading,.report .section-label h3,.report .hero-type,.report .stat,.report .metric .score,.report .section-number,.report h3,.report h4{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.report .summary-heading,.report .section-label h3,.report .hero-type,.report .stat,.report .metric .score,.report .section-number,.report h3,.report h4{font-family:inherit}
 .report .summary-heading{font-size:22px;font-weight:650}
 .report .hero-type{font-size:14px;white-space:normal;padding:9px 13px;border-radius:20px}
 .results-mode .results-tools{min-height:0}
@@ -377,3 +377,119 @@ button.overview-count{cursor:pointer}button.overview-count:hover{color:#a9442a}.
 .overview-relation-comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,46%);align-items:center;gap:18px}.overview-relation-comparison .relation-comparison-badge{padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.4;font-weight:600;background:#f7f2ec;color:#30231e}.overview-relation-comparison .relation-comparison-badge.positive{background:#94c9b0}.overview-relation-comparison .relation-comparison-badge.negative{background:#e5a69f}@media(max-width:650px){.overview-relation-comparison{grid-template-columns:1fr;gap:10px}}
 
 .roster-table .class-value.tone-comparison-positive{background:#94c9b0;color:#30231e}.roster-table .class-value.tone-comparison-negative{background:#e5a69f;color:#30231e}.roster-table .class-value.tone-comparison-neutral{background:#f7f2ec;color:#30231e}.roster-reference-note{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 12px}
+
+#main[hidden],.private-home[hidden]{display:none!important}
+.private-home{width:100%;max-width:none;margin:0 auto;padding:64px 28px 90px;color:#30231e}
+.private-heading{margin-bottom:32px}.private-heading h1{font-size:clamp(28px,4vw,42px);line-height:1.15;margin:20px 0 32px}.private-heading h1:focus{outline:none}
+.private-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.private-tiles.two{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.private-tile{position:relative;width:100%;aspect-ratio:1;max-height:560px;min-width:0;border:1px solid #e5d5ca;background:#fffdfa;border-radius:18px;padding:30px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:26px;text-align:left;color:#30231e;font-family:inherit;cursor:pointer}
+.private-tile span{font-size:clamp(17px,2vw,23px);font-weight:700;line-height:1.3}.private-tile svg{width:42px;height:42px;color:#c2664b}.private-tile b{position:absolute;right:25px;bottom:20px;color:#bd573e;font-size:25px}.private-tile:hover:not(:disabled){border-color:#c2664b;background:#fbede5}.private-tile:focus-visible{outline:3px solid #b84e33;outline-offset:4px}.private-tile:disabled{cursor:default;background:#f4eee7;color:#70655f}.private-tile small{font-size:14px;font-weight:400}
+@media(max-width:650px){.private-home{padding:28px 18px 60px}.private-tiles,.private-tiles.two{grid-template-columns:1fr;gap:16px;max-width:360px;margin:auto}.private-tile{padding:28px}.private-heading h1{margin-bottom:24px}.top-actions{flex-wrap:wrap}}
+
+/* Explicit relationship comparison, same green/coral palette as charts. */
+.overview-relation-comparison{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,46%);align-items:center;gap:18px}.overview-relation-comparison .relation-comparison-badge{padding:12px 14px;border-radius:10px;font-size:14px;line-height:1.4;font-weight:600;background:#f7f2ec;color:#30231e}.overview-relation-comparison .relation-comparison-badge.positive{background:#94c9b0}.overview-relation-comparison .relation-comparison-badge.negative{background:#e5a69f}@media(max-width:650px){.overview-relation-comparison{grid-template-columns:1fr;gap:10px}}
+
+.roster-table .class-value.tone-comparison-positive{background:#94c9b0;color:#30231e}.roster-table .class-value.tone-comparison-negative{background:#e5a69f;color:#30231e}.roster-table .class-value.tone-comparison-neutral{background:#f7f2ec;color:#30231e}.roster-reference-note{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 12px}
+
+.access-choice h1{font-size:clamp(30px,4vw,48px);margin:0 0 32px}.access-choice .private-tile span{font-size:clamp(24px,3vw,38px)}.entry-key-note{font-size:16px;line-height:1.5}.private-home>.quiet{margin-top:24px}
+/* Role selection fits the viewport without oversized square tiles. */
+#root:has(> .access-choice){min-height:100dvh;display:flex;flex-direction:column}
+#root:has(> .access-choice)>.topbar{flex:none}
+.access-choice.private-home{flex:1;min-height:0;padding:clamp(16px,3vh,32px) 28px;display:flex;flex-direction:column;gap:18px}
+.access-choice h1{font-size:clamp(28px,3vw,42px);margin:0}
+.access-choice .private-tiles.two{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);gap:24px}
+.access-choice .private-tile{aspect-ratio:auto;min-height:180px;max-height:none;padding:clamp(20px,3vw,40px);gap:20px}
+.access-choice .private-tile span{font-size:clamp(22px,2.4vw,36px)}
+.access-choice>.quiet{align-self:flex-start;margin:0;padding:8px 10px}
+@media(min-height:480px){#root:has(> .access-choice){height:100dvh;min-height:0}}
+@media(max-width:650px){.access-choice.private-home{padding:16px;gap:12px}.access-choice .private-tiles.two{max-width:none;margin:0;grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:12px}.access-choice .private-tile{min-height:140px;padding:20px;gap:12px}.access-choice .private-tile span{font-size:clamp(20px,5.5vw,26px)}.access-choice .private-tile svg{width:30px;height:30px}.access-choice h1{font-size:28px}}
+@media(max-height:650px) and (min-width:651px){.access-choice .private-tile{min-height:130px}.access-choice.private-home{gap:12px;padding-top:16px;padding-bottom:12px}.access-choice .private-tile span{font-size:24px}}
+/* Clear titles and compact tutor entry, keeping natural scrolling when needed. */
+.access-choice .private-tile{justify-content:flex-start;padding-top:clamp(24px,5vh,52px)}
+.access-choice .private-tile .access-title{color:#ae4933;font-size:clamp(22px,2.4vw,36px);font-weight:700}
+.access-choice .private-tile .access-description{font-size:clamp(17px,1.65vw,25px);font-weight:400;line-height:1.45;max-width:38ch}
+.compact-login .login-story footer{display:none}
+.compact-login .login-story{padding:32px;min-height:0}
+.compact-login .login-story h1{font-size:clamp(36px,4vw,58px)}
+.compact-login .login-side{padding:24px 32px}
+.compact-login .login-panel{width:100%;max-width:480px;padding:0}
+.compact-login .login-panel>.pill{display:none}
+.compact-login .login-panel h2{margin:12px 0 8px}
+.compact-login .login-panel>.intro{margin:0 0 16px;font-size:17px;line-height:1.4}
+.compact-login .field{margin:0 0 12px;gap:6px}
+.compact-login input{min-height:42px;padding:10px 12px}
+.compact-login input[type=checkbox]{min-height:0;padding:0}
+.compact-login .usage-ack{margin:10px 0;font-size:14px;line-height:1.4}
+.compact-login #login-error:empty{display:none}
+.compact-login .login-panel form>.btn{margin-top:8px;min-height:44px}
+.compact-login .offline-access{margin:14px 0 0;padding-top:12px}
+.compact-login .offline-access summary{min-height:28px}
+@media(min-width:721px){.compact-login{min-height:100dvh}.compact-login .login-art{max-height:160px}.compact-login .login-story{gap:20px}}
+@media(max-width:720px){.compact-login .login-story{padding:14px 18px}.compact-login .login-story>div,.compact-login .login-art{display:none}.compact-login .login-story .brand{margin:0}.compact-login .login-side{padding:14px 18px}.compact-login .login-panel h2{margin:6px 0}.compact-login .login-panel>.intro{font-size:16px;margin-bottom:12px}.compact-login .field{margin-bottom:9px}.compact-login .offline-access{margin-top:10px;padding-top:10px}}
+@media(max-width:650px){.access-choice .private-tile{padding:16px 20px;gap:10px}.access-choice .private-tile .access-title{font-size:24px}.access-choice .private-tile .access-description{font-size:16px;line-height:1.3}.access-choice .private-tile svg{width:26px;height:26px}}
+@media(max-width:650px) and (max-height:650px){.access-choice .private-tile svg,.access-choice .private-tile>b{display:none}.access-choice .private-tile{justify-content:center}}
+/* Coordinator choices share the viewport layout of the role selection. */
+.access-choice .private-heading{margin:0}
+.access-choice .private-heading h1{margin:0}
+.access-choice .private-tile>span:has(.access-title){display:flex;flex-direction:column;gap:14px}
+.access-choice .private-tile .access-description{display:block}
+#root:has(> .access-choice:not([hidden])){min-height:100dvh;display:flex;flex-direction:column}
+@media(min-height:480px){#root:has(> .access-choice:not([hidden])){height:100dvh;min-height:0}}
+#root:has(> .access-choice[hidden]){height:auto;min-height:100dvh;display:block}
+@media(max-width:650px){.access-choice .private-tile>span:has(.access-title){gap:10px}}
+
+/* Entrada de consulta compacta; los resultados conservan su propio recorrido. */
+.main:not(.results-mode){padding-top:16px;padding-bottom:16px}
+.main:not(.results-mode) > .workspace-title{margin:0 auto 18px;align-items:center}
+.main:not(.results-mode) > .workspace-title h1{font-size:clamp(26px,3vw,38px);line-height:1.15}
+.main:not(.results-mode) > .workspace-title h1:focus{outline:none}
+.main:not(.results-mode) > .upload-area{margin-bottom:0}
+.main:not(.results-mode) .upload-area summary{padding:14px 22px}
+.main:not(.results-mode) .import-body{padding:0 22px 18px}
+.main:not(.results-mode) .upload-card{padding:16px 20px}
+.main:not(.results-mode) .upload-card p{margin-bottom:10px}
+.main:not(.results-mode) .import-bottom{margin-top:14px}
+.main:not(.results-mode) #import-status:empty{display:none}
+.main:not(.results-mode) .import-body > p.subtle:last-child{padding-top:12px;margin-top:12px;line-height:1.45}
+@media(max-width:720px){
+ .main:not(.results-mode) > .workspace-title{margin-bottom:14px;gap:8px}
+ .main:not(.results-mode) .import-body{padding:0 14px 14px}
+ .main:not(.results-mode) .upload-area summary{padding:12px 14px}
+ .main:not(.results-mode) .upload-card{padding:14px}
+}
+@media(max-width:720px){.main:not(.results-mode){padding-top:8px;padding-bottom:8px}}
+
+/* Fuente de portada en los accesos locales, conservando el logotipo. */
+.access-choice,.private-home,.compact-login,.topbar,.main:not(.results-mode){font-family:"Space Grotesk",system-ui,sans-serif}
+.brand{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+
+/* Área privada: jerarquía y controles compartidos. */
+body{font-family:"Space Grotesk",system-ui,sans-serif}
+.brand{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.compact-login .login-story h1{font-size:clamp(34px,3.5vw,46px);font-weight:600;line-height:1.12;letter-spacing:-.035em;margin:28px 0 20px}
+.compact-login .login-story .intro{font-size:16px;line-height:1.55}
+.compact-login .login-panel h2,.protected-heading h2{font-weight:600;font-size:28px;line-height:1.2;letter-spacing:-.025em}
+.compact-login .login-panel>.intro{font-size:16px;line-height:1.5}
+.compact-login .field,.protected-body .field{font-size:14px;font-weight:600}
+.compact-login .btn,.protected-dialog .btn,.compact-login .quiet,.protected-dialog .quiet{font-weight:600}
+.compact-login input[type=file],.protected-dialog input[type=file]{padding:6px;min-height:44px;font-size:14px}
+input[type=file]::file-selector-button{font-family:inherit;font-size:14px;font-weight:600;line-height:1.3;padding:10px 12px;margin-right:10px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:var(--ink);cursor:pointer}
+input[type=file]::file-selector-button:hover{background:var(--cream)}
+.protected-dialog{font-family:"Space Grotesk",system-ui,sans-serif;background:var(--white);border-color:var(--line);box-shadow:0 18px 65px #2b211d30}
+.protected-dialog::backdrop{background:#2b211d70}
+.protected-heading{background:var(--cream);border-color:var(--line);padding:16px 24px}
+.protected-heading .quiet{border-radius:8px;min-height:44px}
+.protected-body{font-size:14px;line-height:1.5;padding:20px 24px}
+.protected-body .admin-section{border-color:var(--line);padding:16px 0;margin-top:16px}
+.protected-body .admin-section h3{font-size:19px;font-weight:600}
+.protected-body #admin-classes{border-color:var(--line)}
+.protected-body .admin-class,.protected-body .admin-summary,.protected-audit-status{background:var(--cream)}
+.protected-body .admin-class span,.admin-limits,.protected-audit-status,.protected-scope-note{color:var(--muted)}
+.protected-dialog input[type=checkbox]{accent-color:#a9442a}
+@media(max-width:720px){.compact-login .login-panel h2,.protected-heading h2{font-size:25px}.protected-heading,.protected-body{padding:16px}.compact-login .login-story h1{font-size:34px}}
+
+/* Pausa de colores comparativos en el listado: bienestar y relaciones. */
+.roster-table .class-value.tone-comparison-positive,.roster-table .class-value.tone-comparison-negative,.roster-table .class-value.tone-comparison-neutral{background:var(--cream);color:var(--ink)}
+
+/* Preferencia del usuario: fuente anterior en resultados, Space Grotesk en accesos. */
+.main.results-mode{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}

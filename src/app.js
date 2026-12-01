@@ -67,9 +67,9 @@ async function activateProtected(session,fileName,buffer,current=()=>true){
  document.getElementById(canViewCenter()?'tab-center':'tab-group').focus();
 }
 function administerProject(){
- if(profile?.role!=='orientador'||demoSession)return;
+ if(profile?.role!=='orientador'||demoSession||closing||finishing)return;
  const ticket=generation;
- window.PbisProjectUI.showAdmin({previous:protectedSession?.admin||null,orientationPassword:protectedSession?'':entryCredentials?.password.trim().toUpperCase()||'',directorTools:!!window.PBIS_DIRECTOR_TOOLS,auditEndpoint:orientationConnection?.endpoint||'',loadBook:async file=>{
+ window.PbisProjectUI.showAdmin({previous:protectedSession?.admin||null,orientationPassword:protectedSession?'':entryCredentials?.password||'',directorTools:!!window.PBIS_DIRECTOR_TOOLS,auditEndpoint:orientationConnection?.endpoint||'',loadBook:async file=>{
   if(!/\.(xlsx|xls|pbis)$/i.test(file.name)||file.size>20*1024*1024)throw Error('Selecciona un Excel compatible de hasta 20 MB.');
   return parseFile(file,'admin',()=>ticket===generation&&profile?.role==='orientador');
  },convertSheet:(book,name)=>{let data=rowsFor(book,name),groups=book.sheets.some(s=>s.name==='Grupos')?rowsFor(book,'Grupos'):[];
@@ -97,10 +97,11 @@ function section(n,title,color){return `<div class="section-label ${color||''}">
 function metric(title,value,text,missingLabel){const valueHtml=value==null&&missingLabel?`<span class="missing">${E(missingLabel)}</span>`:score(value);return `<div class="metric"><div class="metric-top"><h4>${E(title)}</h4><div class="score">${valueHtml}</div></div><p>${E(text)}</p>${value==null&&missingLabel?'':meter(value,title)}</div>`;}
 function cancelJobs(kind){for(const job of [...jobs]){if(kind&&job.kind!==kind)continue;job.worker.terminate();URL.revokeObjectURL(job.url);clearTimeout(job.timer);jobs.delete(job);job.reject(Error('Lectura cancelada.'));}}
 function clearState(){
+ window.PBIS_PRIVATE_HOME?.destroy();window.PBIS_PRIVATE_HOME=null;
  resultFilter=null;studentOrigin='roster';rosterQuery='';rosterQueryScope='';document.getElementById('usage-terms-dialog')?.close();pdfAccountDni='';const pdfDni=document.getElementById('pdf-dni');if(pdfDni)pdfDni.value='';document.getElementById('pdf-dialog')?.remove();entryCredentials=null;removeProjectSession();stopTour();demoSession=false;closeDestination='login';closeAbort?.abort();closeAbort=null;demoAbort?.abort();demoAbort=null;closing=false;closeEventId=null;pendingReviewBatch=null;pendingReviewSignature=null;document.getElementById('review-send-dialog')?.remove();window.PBIS_UPDATE_CLOSE=null;window.PbisFeedback.reset();rosterReviews.clear();navigationSnapshots=[];relationshipReach='school';networkScope='group';generation++;cancelJobs();sourceMode='none';books={data:null};dataset=null;profile=null;selection={center:'',course:'',group:'',student:''};rosterSort={key:'student',direction:'asc'};view='group';root.querySelectorAll('input').forEach(x=>{x.value='';});}
 async function finish(message='Sesión cerrada. Los datos se han retirado de la consulta.',destination='login'){
  if(finishing)return;finishing=true;
- try{if(auditSessions.size){document.getElementById('main')?.setAttribute('inert','');closeStatus('Cerrando la consulta…');await Promise.race([Promise.all([...auditSessions].map(audit=>audit.enqueue('close')||audit.flush())),new Promise(resolve=>setTimeout(resolve,6000))]);if([...auditSessions].some(audit=>audit.pending()))message+=' El cierre no se ha confirmado en el registro de accesos.';}
+ try{if(auditSessions.size){document.getElementById('main')?.setAttribute('inert','');document.querySelector('.private-home')?.setAttribute('inert','');document.querySelector('.topbar')?.setAttribute('inert','');closeStatus('Cerrando la consulta…');await Promise.race([Promise.all([...auditSessions].map(audit=>audit.enqueue('close')||audit.flush())),new Promise(resolve=>setTimeout(resolve,6000))]);if([...auditSessions].some(audit=>audit.pending()))message+=' El cierre no se ha confirmado en el registro de accesos.';}
  clearState();demoSession=false;closeDestination='login';login(message);if(destination==='home')window.location.assign(window.PBIS_HOME||'index.html');}finally{finishing=false;}
 }
 function bindBrand(){document.querySelectorAll('.brand-home').forEach(button=>button.onclick=()=>profile?requestSessionClose('home'):finish('','home'));}
@@ -192,7 +193,7 @@ async function closeWithReviews(destination='login',keepOpen=false){
   if(tour)stopTour();
   const button=document.getElementById('logout');
   closing=true;button.disabled=true;button.textContent='Cerrando…';button.setAttribute('aria-label','Cerrando sesión');
-  document.getElementById('main').inert=true;document.querySelector('.topbar').inert=true;
+  document.getElementById('main').inert=true;document.querySelector('.topbar').inert=true;document.querySelector('.private-home')?.setAttribute('inert','');
   try{
     const batch=await reviewBatch();
     if(!batch){await finish(completedPractice?'Práctica completada. Has cerrado la sesión: las fichas se han retirado y las valoraciones de práctica se han eliminado.':demoSession?'Demo cerrada. Las valoraciones de práctica se han eliminado.':undefined,closeDestination);return;}
@@ -215,7 +216,7 @@ async function closeWithReviews(destination='login',keepOpen=false){
     if(!profile||sendGeneration!==generation)return;
     lastActivity=Date.now();
     closeStatus(pendingReviewBatch?`No se ha podido confirmar el envío: ${error.message} La sesión permanece abierta. Si reintentas, podría llegar una copia adicional.`:`${error.message} No se ha enviado ninguna valoración. La sesión permanece abierta.`,true,keepOpen?null:closeDestination);
-  }finally{if(sendGeneration===generation){closing=false;button.disabled=false;updateCloseAction();const main=document.getElementById('main'),bar=document.querySelector('.topbar');if(main)main.inert=false;if(bar)bar.inert=false;}}
+  }finally{if(sendGeneration===generation){closing=false;button.disabled=false;updateCloseAction();const main=document.getElementById('main'),bar=document.querySelector('.topbar');if(main)main.inert=false;if(bar)bar.inert=false;document.querySelector('.private-home')?.removeAttribute('inert');}}
 }
 function showHelp(){const help=document.getElementById('help');if(!help.querySelector('[data-usage-terms]'))help.insertAdjacentHTML('beforeend','<p><button type="button" class="usage-link" data-usage-terms>Condiciones de uso</button></p>');help.showModal();}
 document.getElementById('close-help').addEventListener('click',()=>document.getElementById('help').close());
@@ -305,11 +306,16 @@ async function jumpToValuation(){
   if(sourceMode!=='demo'||!placeTourClass()){stopTour();return;}
   tourMove('practice');
 }
-function login(message=''){
+function login(message='',accessMode=null){
+if(!accessMode){
+ root.innerHTML=`<header class="topbar"><div class="topbar-inner">${brand()}<button id="entry-home" class="quiet" type="button">← Volver al inicio</button></div></header><main class="private-home access-choice"><h1>Tu área privada</h1>${message?`<p role="status">${E(message)}</p>`:''}<div class="private-tiles two"><button id="choose-coordinator" class="private-tile" type="button">${svg('school')}<span class="access-title">Coordinador PBiS</span><span class="access-description">Pertenezco al equipo directivo o de orientación y quiero dar acceso a los tutores o consultar el estado de mi centro.</span><b aria-hidden="true">↗</b></button><button id="choose-tutor" class="private-tile" type="button">${svg('classroom')}<span class="access-title">Tutor</span><span class="access-description">Consultar el estado de mi clase</span><b aria-hidden="true">↗</b></button></div>${hasDemo?'<button id="entry-demo" class="quiet" type="button">Ver una demo</button>':''}</main>`;
+ bindBrand();document.getElementById('entry-home').onclick=()=>finish('','home');document.getElementById('choose-coordinator').onclick=()=>login('', 'coordinator');document.getElementById('choose-tutor').onclick=()=>login('', 'tutor');if(hasDemo)document.getElementById('entry-demo').onclick=()=>enterDemo(false);return;
+}
+const tutorEntry=accessMode==='tutor';
 const universalDownload=document.querySelector('meta[name="pbis-distribution"]')?.getAttribute('content')==='universal'&&window.location?.protocol!=='file:';
-root.innerHTML=`<main id="main" class="login"><section class="login-story">${brand()}<div><span class="eyebrow">ORIENTACIÓN Y CONVIVENCIA ESCOLAR</span><h1>Entender las relaciones.<br>Cuidar el grupo.</h1><p class="intro">Indicadores de aula y estudiante para orientar la conversación.</p></div><svg class="login-art" viewBox="0 0 430 210" fill="none" aria-hidden="true"><path d="m62 80 104-42 79 74 110-67M62 80l52 96 131-64 97 60M166 38l-52 138M245 112l110-67M342 172 355 45" stroke="var(--turquoise)" stroke-width="1.4"/><circle cx="62" cy="80" r="21" fill="var(--lime)"/><circle cx="166" cy="38" r="14" fill="var(--blue-soft)"/><circle cx="245" cy="112" r="36" fill="var(--white)"/><circle cx="355" cy="45" r="24" fill="var(--turquoise)"/><circle cx="114" cy="176" r="27" fill="var(--blue-soft)"/><circle cx="342" cy="172" r="16" fill="var(--lime)"/><circle cx="245" cy="112" r="49" stroke="var(--turquoise)"/></svg><footer><span>4.º de Primaria → 2.º de Bachillerato</span><span>Consulta local</span></footer></section><section class="login-side"><div class="login-panel"><span class="pill"><span class="dot"></span>CONSULTA EN TU NAVEGADOR</span><h2>Accede a las fichas</h2><p class="intro">Introduce tu usuario y contraseña. Se comprobarán al abrir tu archivo; continuar todavía no confirma el acceso.</p>${message?`<p class="toast" role="status">${E(message)}</p>`:''}<form id="login-form" autocomplete="off"><label class="field">Usuario<input id="username" name="pbis-user" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Tu cuenta de acceso"></label><label class="field">Contraseña<span class="password-wrap"><input id="password" name="pbis-password" type="password" autocomplete="off" required placeholder="Introduce tu contraseña"><button id="show-password" type="button" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button></span></label>${window.PbisTerms.checkbox('login-terms','login')}<p id="login-error" class="error" role="alert"></p><button class="btn" type="submit">Entrar <span aria-hidden="true">→</span></button></form>${hasDemo?`<div class="demo-access"><p>¿No tienes contraseña?</p><button id="start-tour-login" class="btn secondary" type="button">Pulsa aquí para hacer una demo →</button></div>`:''}<details class="offline-access"><summary>¿Quieres trabajar sin conexión?</summary><p>Descarga la carpeta para tu equipo, extráela y abre <strong>index.html</strong>. Incluye la aplicación y la demo.</p><div class="offline-downloads">${[['Windows','Windows'],['Mac','macOS'],['Linux','Linux']].map(([label,file])=>`<a class="btn secondary" href="${window.location?.protocol==='file:'?'https://proyectopbis.github.io/pbis-visualizador/':''}downloads/PBIS${universalDownload?'':'-'+file}.zip" download>Descargar para ${label} ↓</a>`).join('')}</div><p class="offline-note">Necesitas Internet para descargar. Después puedes consultar los archivos sin conexión.</p></details><p class="login-note">Los archivos se leen en este navegador. Abre tu proyecto o explora la demo con datos simulados.<br><button id="login-help" class="quiet" type="button">Cómo empezar ↗</button></p></div></section></main>`;
-bindBrand();
-document.getElementById('login-help').onclick=showHelp;
+root.innerHTML=`<main id="main" class="login compact-login"><section class="login-story">${brand()}<div><span class="eyebrow">ORIENTACIÓN Y CONVIVENCIA ESCOLAR</span><h1>Entender las relaciones.<br>Cuidar el grupo.</h1><p class="intro">Indicadores de aula y estudiante para orientar la conversación.</p></div><svg class="login-art" viewBox="0 0 430 210" fill="none" aria-hidden="true"><path d="m62 80 104-42 79 74 110-67M62 80l52 96 131-64 97 60M166 38l-52 138M245 112l110-67M342 172 355 45" stroke="var(--turquoise)" stroke-width="1.4"/><circle cx="62" cy="80" r="21" fill="var(--lime)"/><circle cx="166" cy="38" r="14" fill="var(--blue-soft)"/><circle cx="245" cy="112" r="36" fill="var(--white)"/><circle cx="355" cy="45" r="24" fill="var(--turquoise)"/><circle cx="114" cy="176" r="27" fill="var(--blue-soft)"/><circle cx="342" cy="172" r="16" fill="var(--lime)"/><circle cx="245" cy="112" r="49" stroke="var(--turquoise)"/></svg><footer><span>4.º de Primaria → 2.º de Bachillerato</span><span>Consulta local</span></footer></section><section class="login-side"><div class="login-panel"><span class="pill"><span class="dot"></span>CONSULTA EN TU NAVEGADOR</span><button id="entry-back" class="quiet" type="button">← Volver</button><h2>${tutorEntry?'Tutor':'Coordinador PBiS'}</h2>${tutorEntry?'<p class="intro">Necesitas las claves y el archivo .pbis encriptado que te ha facilitado tu orientador.</p>':''}${message?`<p class="toast" role="status">${E(message)}</p>`:''}<form id="login-form" autocomplete="off"><label class="field">Usuario<input id="username" name="pbis-user" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="Tu cuenta de acceso"></label><label class="field">Contraseña<span class="password-wrap"><input id="password" name="pbis-password" type="password" autocomplete="off" required placeholder="Introduce tu contraseña"><button id="show-password" type="button" aria-label="Mostrar contraseña" aria-pressed="false">Mostrar</button></span></label>${tutorEntry?'<label class="field">Archivo de tu colegio (.pbis)<input id="tutor-project" type="file" accept=".pbis" required></label>':''}${window.PbisTerms.checkbox('login-terms','login')}<p id="login-error" class="error" role="alert"></p><button class="btn" type="submit">Entrar <span aria-hidden="true">→</span></button></form><details class="offline-access"><summary>¿Quieres trabajar sin conexión?</summary><p>Descarga la carpeta para tu equipo, extráela y abre <strong>index.html</strong>. Incluye la aplicación y la demo.</p><div class="offline-downloads">${[['Windows','Windows'],['Mac','macOS'],['Linux','Linux']].map(([label,file])=>`<a class="btn secondary" href="${window.location?.protocol==='file:'?'https://proyectopbis.github.io/pbis-visualizador/':''}downloads/PBIS${universalDownload?'':'-'+file}.zip" download>Descargar para ${label} ↓</a>`).join('')}</div><p class="offline-note">Necesitas Internet para descargar. Después puedes consultar los archivos sin conexión.</p></details></div></section></main>`;
+bindBrand();document.getElementById('entry-back').onclick=()=>login();
+if(document.getElementById('login-help'))document.getElementById('login-help').onclick=showHelp;
 // Only the built-in synthetic account is exempt from the real-data acknowledgement.
 // Update native validation too: otherwise the browser blocks submit before our demo branch.
 const isDemoEntry=()=>hasDemo&&document.getElementById('username').value.trim().toLowerCase()===demoAccount.username&&document.getElementById('password').value.trim().toUpperCase()===demoAccount.password;
@@ -321,21 +327,37 @@ const syncEntryTerms=()=>{
 };
 for(const id of ['username','password'])for(const event of ['input','change'])document.getElementById(id).addEventListener(event,syncEntryTerms);
 syncEntryTerms();
-if(hasDemo){
-  document.getElementById('start-tour-login').onclick=()=>enterDemo(false);
-}
+
 document.getElementById('show-password').onclick=function(){const input=document.getElementById('password'),show=input.type==='password';input.type=show?'text':'password';this.textContent=show?'Ocultar':'Mostrar';this.setAttribute('aria-pressed',String(show));this.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña');};
-document.getElementById('login-form').onsubmit=function(event){event.preventDefault();
+let submitting=false;
+document.getElementById('login-form').onsubmit=async function(event){event.preventDefault();if(submitting)return;
 const enteredUsername=document.getElementById('username').value.trim(),username=enteredUsername.normalize('NFC').toLowerCase()==='orientación'?'orientacion':enteredUsername,password=document.getElementById('password').value,u=username.toLowerCase();
 if(!username||!password){document.getElementById('login-error').textContent='Introduce tu usuario y contraseña para continuar.';return;}
 if(isDemoEntry())return enterDemo(false);
 if(!window.PbisTerms.check('login-terms')){document.getElementById('login-error').textContent='Lee las condiciones y confirma tu autorización para continuar.';return;}
-const account=window.PBIS_PROFILES.find(x=>x.username===u&&x.password===password.trim().toUpperCase());
-// Credentials are provisional until a file is authorized. Never infer a role from its name.
-entryCredentials={username,password,legacyAccount:!!account};document.getElementById('password').value='';
-demoSession=false;profile=account?{...account}:{username:'',role:'pending',label:'Acceso pendiente'};delete profile.password;
-if(account)window.PbisFeedback.startSession(profile.role);else window.PbisFeedback.reset();
-lastActivity=Date.now();workspace();if(tour?.step==='login')tour.quickStart?jumpToValuation():tourMove('load');else if(tour?.step==='quick-loading')jumpToValuation();};
+if(username.length>100||password.length>100){document.getElementById('login-error').textContent='Usa un máximo de 100 caracteres.';return;}
+if(tutorEntry){
+ const file=document.getElementById('tutor-project').files[0],ticket=generation,form=document.getElementById('login-form');
+ const current=()=>ticket===generation&&form.isConnected;
+ if(!file||!file.name.toLowerCase().endsWith('.pbis')){document.getElementById('login-error').textContent='Para acceder como tutor necesitas el archivo .pbis de tu orientador. El Excel no sirve para este acceso.';return;}
+ if(file.size>window.PbisProtected.MAX_BYTES){document.getElementById('login-error').textContent='El archivo supera el tamaño permitido.';return;}
+ submitting=true;form.querySelector('button[type=submit]').disabled=true;
+ try{
+  const buffer=await file.arrayBuffer();if(!current())return;
+  if(!new TextDecoder().decode(buffer.slice(0,64)).startsWith('PBIS-PROTECTED/'))throw Error('Selecciona el archivo .pbis encriptado que te ha facilitado tu orientador.');
+  const opened=await window.PbisProtected.open(buffer,username,password);if(!current())return;
+  if(opened.grant.role!=='tutor')throw Error('Estas claves son de orientación. Vuelve y elige «Soy el coordinador PBiS».');
+  entryCredentials={username,password,accessMode:'tutor',legacyAccount:false};document.getElementById('password').value='';
+  await activateProtected(opened,file.name,buffer,current);
+ }catch(error){if(current())document.getElementById('login-error').textContent=error.message;}
+ finally{submitting=false;if(current())form.querySelector('button[type=submit]').disabled=false;}
+ return;
+}
+// Coordinator names are not authenticated or transmitted. The original Excel grants no server access.
+const projectPassword=password.trim().toUpperCase()==='FRJ508'?'FRJ508':password;
+entryCredentials={username:'orientacion',password:projectPassword,accessMode:'coordinator',legacyAccount:true};document.getElementById('password').value='';
+demoSession=false;profile={username:'orientacion',role:'orientador',center:null,course:null,group:null,label:'Equipo orientador'};
+window.PbisFeedback.startSession('orientador');lastActivity=Date.now();workspace();window.PBIS_PRIVATE_HOME?.show('coordinator');};
 }
 function canViewCenter(){return profile?.role==='orientador';}
 function workspace(){
@@ -392,6 +414,7 @@ document.querySelector('.tabs').onkeydown=e=>{
  // Follow the visual order and the same filters/permissions as a pointer click.
  next.click();next.focus();
 };if(!demoSession)document.getElementById('change-files').onclick=()=>{if(hasSessionReviews()){closeStatus('Envía o descarta las valoraciones antes de cambiar los archivos.');return;}document.getElementById('main').classList.remove('results-mode');document.getElementById('import-details').open=true;document.getElementById('import-details').scrollIntoView({block:'start'});};
+if(!demoSession&&profile.role==='orientador')window.PBIS_PRIVATE_HOME=window.PbisPrivateHome.mount({main:document.getElementById('main'),actions:document.querySelector('.top-actions'),icon:svg,onAdmin:administerProject});
 }
 async function loadDemo(){
 if(!hasDemo||!profile||!demoSession)return;
@@ -446,9 +469,9 @@ try{
  if(prefix.startsWith('PBIS-PROTECTED/')){
   document.getElementById('import-status').textContent='Comprobando los permisos del archivo…';
   let opened;try{opened=await window.PbisProtected.open(buffer,entryCredentials?.username,entryCredentials?.password);}catch(error){if(/incorrectos|DNI válido|usuario de tu hoja/.test(error.message))throw Error(accessDenied);throw error;}
-  if(!current())return;await activateProtected(opened,file.name,buffer,current);return;
+  if(!current())return;if(entryCredentials?.accessMode==='coordinator'&&opened.grant.role!=='orientador')throw Error('Este acceso es de tutor. Vuelve y elige «Soy tutor».');await activateProtected(opened,file.name,buffer,current);return;
  }
- if(!entryCredentials?.legacyAccount)throw Error(accessDenied);
+ if(entryCredentials?.accessMode!=='coordinator')throw Error('Como tutor necesitas el archivo .pbis encriptado y las claves facilitadas por tu orientador.');
  if(file.size>20*1024*1024)throw Error('El Excel supera los 20 MB. Prepara una copia con las hojas necesarias.');
  const book=await parseFile(file,kind,current,buffer);if(!current())return;books[kind]=book;const valid=book.sheets.filter(x=>!x.unsupported);if(!valid.length)throw Error('No hay hojas compatibles: el máximo es 10.000 registros y 100 columnas por hoja, con un millón de celdas en total.');select.innerHTML=valid.map(x=>`<option value="${E(x.name)}">${E(x.name)}</option>`).join('');select.disabled=false;const preferred=valid.some(x=>x.name==='Users')?'Users':'Datos';if(valid.some(x=>x.name===preferred))select.value=preferred;invalidate('Archivo preparado. Revisa la hoja y pulsa «Abrir consulta».');}
 catch(error){if(!current())return;books[kind]=null;document.getElementById('import-error').textContent=error.message;document.getElementById('import-status').textContent='';document.getElementById('show-reports').disabled=true;}
@@ -457,7 +480,7 @@ function rowsFor(book,name){const sheet=book.sheets.find(x=>x.name===name);if(!s
 function openReports(){
 if(protectedSession)return;
 if(demoSession&&sourceMode!=='demo')return;
-if(!demoSession&&!entryCredentials?.legacyAccount){document.getElementById('import-error').textContent=accessDenied;return;}
+if(!demoSession&&entryCredentials?.accessMode!=='coordinator'){document.getElementById('import-error').textContent=accessDenied;return;}
 try{let data=rowsFor(books.data,document.getElementById('sheet-data').value),meta=books.data.sheets.some(x=>x.name==='Grupos')?rowsFor(books.data,'Grupos'):[],conversionWarnings=[];
 if(window.PbisWave1?.isWave1(data)){const converted=window.PbisWave1.convert(data);data=converted.students;meta=converted.groups;conversionWarnings=converted.warnings;}
 const all=C.validateAndJoin(data,null,meta);const scoped=C.scopeRows(all.students,profile).map(row=>({...row,Nombre:C.displayName(row.Nombre||row.ID)}));if(!scoped.length)throw Error('No hay estudiantes del curso o aula asignados a esta cuenta. Comprueba las columnas Curso y Grupo (aula).');dataset={students:scoped,groups:all.groups.filter(g=>scoped.some(s=>s.Campus===g.Campus&&s.Curso===g.Curso&&s.Grupo===g.Grupo)),warnings:[...conversionWarnings,...all.warnings]};
@@ -682,7 +705,7 @@ function rosterReport(rows){
   const sortHeader=(key,label)=>{const active=rosterSort.key===key;const direction=active?rosterSort.direction:'none';const arrow=active?(direction==='asc'?'↑':'↓'):'↕';return `<th scope="col" aria-sort="${direction==='asc'?'ascending':direction==='desc'?'descending':'none'}"><button type="button" class="roster-sort" data-roster-sort="${key}" aria-label="Ordenar por ${E(label)}" title="Ordenar por ${E(label)}">${E(label)} <span aria-hidden="true">${arrow}</span></button></th>`;};
   const header=rosterColumns.map(([key,label])=>sortHeader(key,label)).join('');
   const body=ordered.map((row,rowIndex)=>`<tr data-student-id="${E(row.ID)}" ${matched.has(row.ID)?'':'hidden'} class="${window.PbisRosterReview.isNonRespondent(row)?'roster-no-response':''}"><th scope="row"><button type="button" class="student-link" data-student-id="${E(row.ID)}">${E(row.Nombre||row.ID)}${resultFilter?.scope==='center'?`<span class="roster-class">${E(row.Curso)} · Aula ${E(row.Grupo)}</span>`:''}${window.PbisRosterReview.isNonRespondent(row)?'<small class="participation-tag">NO HA REALIZADO EL TEST</small>':''}</button></th>${rosterColumns.map(column=>`<td><span class="roster-cell-label">${E(column[1])}</span>${reviewCell(row,column,rowIndex)}</td>`).join('')}</tr>`).join('');
-  return `<article class="report">${reportHero(resultFilter?.scope==='center'?selection.center:`${selection.course} · ${selection.group}`,`${rows.length} estudiantes · ${selection.center}`,resultFilter?.scope==='center'?'Lista del centro':'Lista de aula')}<div class="report-body"><p class="roster-reference-note">Relaciones en el colegio · Colores de bienestar y relaciones respecto a la media de su clase completa. Verde: mayor bienestar o más buenas relaciones, o menos malas relaciones; coral: lo contrario. Crema: en la media o sin datos para comparar.</p><p class="roster-reference-note">Las anotaciones de alumnos son locales: no se envían y se eliminan al cerrar la sesión.</p><div class="roster-search-bar"><label class="field" for="roster-search">Buscar estudiante<input id="roster-search" type="search" autocomplete="off" placeholder="Nombre o código" value="${E(rosterQuery)}" aria-describedby="roster-search-status"></label><button id="roster-search-clear" class="quiet" type="button" ${rosterQuery.trim()?'':'hidden'}>Borrar búsqueda</button></div><p id="roster-search-status" class="roster-search-status" role="status" aria-live="polite">${rosterQuery.trim()?`${matched.size} de ${rows.length} estudiantes`:''}</p><div class="roster-mobile-sort"><label for="roster-sort-select">Ordenar por<select id="roster-sort-select" aria-label="Ordenar por">${[['student','Nombre y Apellidos'],...rosterColumns.map(([key,label])=>[key,label])].map(([key,label])=>`<option value="${key}" ${rosterSort.key===key?'selected':''}>${E(label)}</option>`).join('')}</select></label><button id="roster-sort-direction" class="quiet" type="button">${rosterOrderLabel()}</button></div><div class="roster-scroll" tabindex="0" aria-label="Resultados de estudiantes"><table class="roster-table"><thead><tr>${sortHeader('student','Nombre y Apellidos')}${header}</tr></thead><tbody>${body}</tbody></table></div><p id="roster-search-empty" class="roster-search-empty" ${matched.size?'hidden':''}>No hay coincidencias en esta lista. Prueba otro nombre o código.</p></div></article>`;
+  return `<article class="report">${reportHero(resultFilter?.scope==='center'?selection.center:`${selection.course} · ${selection.group}`,`${rows.length} estudiantes · ${selection.center}`,resultFilter?.scope==='center'?'Lista del centro':'Lista de aula')}<div class="report-body"><div class="roster-search-bar"><label class="field" for="roster-search">Buscar estudiante<input id="roster-search" type="search" autocomplete="off" placeholder="Nombre o código" value="${E(rosterQuery)}" aria-describedby="roster-search-status"></label><button id="roster-search-clear" class="quiet" type="button" ${rosterQuery.trim()?'':'hidden'}>Borrar búsqueda</button></div><p id="roster-search-status" class="roster-search-status" role="status" aria-live="polite">${rosterQuery.trim()?`${matched.size} de ${rows.length} estudiantes`:''}</p><div class="roster-mobile-sort"><label for="roster-sort-select">Ordenar por<select id="roster-sort-select" aria-label="Ordenar por">${[['student','Nombre y Apellidos'],...rosterColumns.map(([key,label])=>[key,label])].map(([key,label])=>`<option value="${key}" ${rosterSort.key===key?'selected':''}>${E(label)}</option>`).join('')}</select></label><button id="roster-sort-direction" class="quiet" type="button">${rosterOrderLabel()}</button></div><div class="roster-scroll" tabindex="0" aria-label="Resultados de estudiantes"><table class="roster-table"><thead><tr>${sortHeader('student','Nombre y Apellidos')}${header}</tr></thead><tbody>${body}</tbody></table></div><p id="roster-search-empty" class="roster-search-empty" ${matched.size?'hidden':''}>No hay coincidencias en esta lista. Prueba otro nombre o código.</p></div></article>`;
 }
 function rosterOrderLabel(){return rosterSort.key==='student'?(rosterSort.direction==='asc'?'A → Z':'Z → A'):(rosterSort.direction==='asc'?'Menor → mayor':'Mayor → menor');}
 function bindRosterSort(){

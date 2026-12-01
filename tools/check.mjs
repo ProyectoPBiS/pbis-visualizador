@@ -10,6 +10,9 @@ for(const [command,args] of [
   [process.execPath,['tests/e2e/smoke.mjs']],
   [process.execPath,['tests/e2e/protected.mjs']],
   [process.execPath,['tests/e2e/usage-terms.mjs']],
+  [process.execPath,['tests/e2e/role-entry.mjs']],
+  [process.execPath,['tests/e2e/pdf-password.mjs']],
+  [process.execPath,['tests/e2e/pdf-permissions.mjs']],
   [process.execPath,['tools/verify-release.mjs']]
 ]){
   const result=spawnSync(command,args,{cwd:root,stdio:'inherit',shell:false});

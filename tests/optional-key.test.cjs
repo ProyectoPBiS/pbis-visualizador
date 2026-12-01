@@ -17,12 +17,13 @@ function app(dataRows=fixtures.students,username='orientacion'){
  const classKeys=new Set(dataRows.map(r=>JSON.stringify([r.Campus||r.Centro,r.Curso,r.Grupo])));
  const books=[{sheets:[table('Datos',dataRows),table('Grupos',fixtures.groups.filter(r=>classKeys.has(JSON.stringify([r.Campus||r.Centro,r.Curso,r.Grupo]))))]}];
  class Worker{postMessage(){const book=books.shift();queueMicrotask(()=>this.onmessage({data:book}));}terminate(){}}
- const context={document,PbisFeedbackModel:require('../src/feedback-model.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisProtected:require('../src/protected-project.js'),PbisCore:core,PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisReviewBatch:require('../src/review-batch.js'),PBIS_PROFILES:JSON.parse(fs.readFileSync(path.join(root,'data/profiles.json'))),PbisFeedback:{reset(){},startSession(){},closeContext(){},sessionSnapshot(){return {opinions:[]}},hasPending(){return false}},Worker,Blob,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},setTimeout(){return 1;},clearTimeout(){},setInterval(){},addEventListener(){},console};context.PBIS_PARSER='test worker';context.window=context;
+ const context={document,PbisPrivateHome:{mount(){return {show(){},destroy(){}}}},PbisFeedbackModel:require('../src/feedback-model.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisProtected:require('../src/protected-project.js'),PbisCore:core,PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisReviewBatch:require('../src/review-batch.js'),PBIS_PROFILES:JSON.parse(fs.readFileSync(path.join(root,'data/profiles.json'))),PbisFeedback:{reset(){},startSession(){},closeContext(){},sessionSnapshot(){return {opinions:[]}},hasPending(){return false}},Worker,Blob,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},setTimeout(){return 1;},clearTimeout(){},setInterval(){},addEventListener(){},console};context.PBIS_PARSER='test worker';context.window=context;
  for(const file of ['lazy-resources.js','usage-terms.js','comparison.js','integration.js','private-charts.js','tutor-validation.js','app.js'])vm.runInNewContext(fs.readFileSync(path.join(root,'src',file),'utf8'),context);
  const el=id=>elements.get(id);
+ el(username==='orientacion'?'choose-coordinator':'choose-tutor').onclick();
  el('username').value=username;el('password').value=context.PBIS_PROFILES.find(profile=>profile.username===username).password;el('login-terms').checked=true;el('login-form').onsubmit({preventDefault(){}});
  const file=async(kind,name)=>{el('file-'+kind).files=[{name,size:100,arrayBuffer:async()=>new ArrayBuffer(1)}];await el('file-'+kind).onchange();el('sheet-'+kind).value='Datos';};
- return {el,file};
+ return {el,file,submit:()=>el('login-form').onsubmit({preventDefault(){}})};
 }
 test('app loads one .pbis file, uses embedded names and invalidates on replacement',async()=>{
  const f=app();await f.file('data','datos.pbis');assert.equal(f.el('show-reports').disabled,false);
@@ -85,7 +86,7 @@ test('a non-convergent centrality is explained without hiding other measures',as
   assert.match(f.el('report-content').innerHTML,/Los demás datos siguen disponibles/);
  }
 });
-test('orientation sees centre-wide totals while a class tutor has no centre tab',async()=>{
+test('orientation sees centre-wide totals and class network navigation',async()=>{
  const f=app();assert.ok(f.el('tab-center'));
  await f.file('data','datos.pbis');f.el('show-reports').onclick();
  assert.equal(f.el('tab-center').disabled,false);f.el('tab-center').onclick();
@@ -99,11 +100,10 @@ test('orientation sees centre-wide totals while a class tutor has no centre tab'
  assert.doesNotMatch(f.el('report-content').innerHTML,/overview-structure|Separación entre comunidades|Desigualdad de buenas relaciones|Centralización del aula/);
  assert.match(f.el('report-content').innerHTML,/Ver red de la clase/);
  f.el('open-current-network').onclick();assert.match(f.el('report-content').innerHTML,/class-network/);
- const tutor=app(fixtures.students,'tutoria4p');
- assert.equal(tutor.el('tab-center'),undefined);
+
 });
 
-test('orientation starts at Centro, tutoring at Aula, and a single centre needs no selector',async()=>{
+test('orientation starts at Centro and a single centre needs no selector',async()=>{
  const center=fixtures.students[0].Campus||fixtures.students[0].Centro;
  const rows=fixtures.students.filter(r=>(r.Campus||r.Centro)===center);
  const f=app(rows);await f.file('data','datos.pbis');f.el('show-reports').onclick();
@@ -114,23 +114,20 @@ test('orientation starts at Centro, tutoring at Aula, and a single centre needs 
  assert.doesNotMatch(f.el('root').innerHTML,/<span>Clase<\/span>|<span>Alumnos<\/span>|Valoración del tutor/);
  f.el('tab-group').onclick();assert.equal(f.el('filters').hidden,false);
  assert.match(f.el('filters').innerHTML,/id="course"/);assert.doesNotMatch(f.el('filters').innerHTML,/id="center"/);
- const tutor=app(rows,'tutoria4p');await tutor.file('data','datos.pbis');tutor.el('show-reports').onclick();
- assert.doesNotMatch(tutor.el('report-content').innerHTML,/Información general del colegio/);
- assert.match(tutor.el('filters').innerHTML,/id="course"/);assert.equal(tutor.el('tab-center'),undefined);
  const multiple=app();await multiple.file('data','datos.pbis');multiple.el('show-reports').onclick();
  assert.equal(multiple.el('filters').hidden,false);assert.ok(multiple.el('center'));
 });
-test('pilot account listing stays removed while tutor sees its course in both centers',async()=>{
- const orientacion=app();
- assert.equal(orientacion.el('open-accounts'),undefined);
- const tutor=app(fixtures.students,'tutoria1eso');
- assert.equal(tutor.el('open-accounts'),undefined);
- await tutor.file('data','datos.pbis');tutor.el('show-reports').onclick();
- assert.match(tutor.el('import-status').textContent,/168 estudiantes/);
- assert.match(tutor.el('filters').innerHTML,/Sevilla/);
- assert.match(tutor.el('filters').innerHTML,/Córdoba/);
- assert.doesNotMatch(tutor.el('filters').innerHTML,/4.º Primaria/);
+test('legacy tutor credentials cannot open an Excel or expose administration before protected authorization',async()=>{
+ const orientacion=app();assert.equal(orientacion.el('open-accounts'),undefined);
+ for(const username of ['tutoria4p','tutoria1eso']){
+  const tutor=app(fixtures.students,username);
+  assert.match(tutor.el('login-error').textContent,/necesitas el archivo .pbis/);
+  tutor.el('tutor-project').files=[{name:'datos.xlsx',size:100}];await tutor.submit();
+  assert.match(tutor.el('login-error').textContent,/El Excel no sirve/);
+  for(const id of ['tab-center','tab-group','admin-project','file-data','open-accounts'])assert.equal(tutor.el(id),undefined,id+' must stay unavailable');
+ }
 });
+
 test('Excel bytes used by .pbis files are readable by the actual parser worker',()=>{
  const bytes=fs.readFileSync(path.join(root,'data/examples/datos_evaluacion.xlsx'));
  let output;const context={self:{postMessage:value=>output=value},console};vm.createContext(context);

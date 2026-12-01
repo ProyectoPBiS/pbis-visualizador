@@ -29,7 +29,7 @@ try{
   assert.equal(await page.locator('#course').inputValue(),'1.º ESO');
   assert.equal(await page.locator('#group').inputValue(),'A');
   assert.match(await page.locator('#report-content').innerText(),/han respondido al cuestionario/);
-  await page.locator('#logout').click();await page.locator('#login-form').waitFor();
+  await page.locator('#logout').click();await page.locator('#choose-coordinator').click();await page.locator('#login-form').waitFor();
   assert.equal(await page.locator('#login-terms').isChecked(),false);
  }
 
@@ -61,7 +61,7 @@ try{
  await page.locator('[data-modal=avisoLegal]').click();assert.match(await page.locator('#avisoLegal').innerText(),/Equipo PBIS/);
  await page.keyboard.press('Escape');
  await page.setViewportSize({width:1360,height:1000});
- await page.locator('.private-access').click();await page.locator('#login-form').waitFor();
+ await page.locator('.private-access').click();await page.locator('#choose-coordinator').click();await page.locator('#login-form').waitFor();
  assert.equal(await page.locator('#report-content').count(),0);
  await page.locator('.offline-access summary').click();
  for(const platform of ['Windows','macOS','Linux']){
