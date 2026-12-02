@@ -48,7 +48,9 @@ jobs:
       - name: Probar los recorridos en navegador
         run: npm run test:e2e
       - name: Probar acceso unificado y proyectos cifrados
-        run: node tests/e2e/protected.mjs
+        run: |
+          node tests/e2e/protected.mjs
+          node tests/e2e/role-entry.mjs
       - name: Probar portada, descargas y uso sin conexión
         run: node tests/e2e/landing.mjs
       - name: Probar carga diferida y cifrado PDF

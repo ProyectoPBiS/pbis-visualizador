@@ -21,14 +21,14 @@
    used.add(username);return {...c,username,allowed:[c.key],count:data.students.filter(r=>P.classKey(r)===c.key).length};
   });
  }
- function accounts(rows,canExportPdf,{orientationPassword='',previous=null}={}){
+ function accounts(rows,canExportPdf,{orientationPassword='',orientationUsername='orientacion',previous=null}={}){
   if(!Array.isArray(rows)||!rows.length)throw Error('Selecciona al menos un aula para generar sus accesos.');
   if(typeof canExportPdf!=='boolean')throw Error('Revisa la opción de descarga PDF.');
   const retaining=!!previous?.accounts?.some(a=>a.username==='orientacion');
   if(!retaining&&!P.validPassword(orientationPassword,'orientador'))throw Error('Vuelve a entrar con tu cuenta de orientación antes de generar el proyecto.');
   const seen=new Set(),used=new Set(orientationPassword?[orientationPassword]:[]);
   const password=()=>{let pass;do{pass=P.password();}while(used.has(pass));used.add(pass);return pass;};
-  const result=[{username:'orientacion',password:retaining?'':orientationPassword,accountType:'classroom',canExportPdf}];
+  const result=[{username:'orientacion',password:retaining?'':orientationPassword,...(!retaining?{coordinatorUsername:orientationUsername}:{}),accountType:'classroom',canExportPdf}];
   for(const row of rows){const username=P.normalizeUser(row.username);if(seen.has(username)||username==='orientacion')throw Error('Hay nombres de cuenta repetidos.');seen.add(username);result.push({username,password:password(),accountType:'classroom',allowed:[...row.allowed],canExportPdf});}
   return result;
  }

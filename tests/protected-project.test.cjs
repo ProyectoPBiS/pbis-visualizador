@@ -13,7 +13,7 @@ test('one encrypted file grants disjoint classroom data, retains full-centre ind
  await assert.rejects(P.open(built.text,'12345678Z','Lince72Delfin'),/incorrectos/);
  const damaged=P.parseFile(built.text);damaged.compartments.forEach(c=>c.box.cipher='AAAA'+c.box.cipher.slice(4));await assert.rejects(P.open(P.MAGIC+JSON.stringify(damaged),'12345678Z','Toro05Leon'),/alterado/);
  const changed=await P.build({data:admin.admin.data,center:'Centro 4826',previous:admin.admin,accounts:[{username:'orientacion',password:'Nutria42Leon'},{username:'12345678Z',password:'',allowed:[classes[1].key]}]});
- await assert.rejects(P.open(changed.text,'orientacion','FRJ508'),/incorrectos/);assert.equal((await P.open(changed.text,'orientacion','Nutria42Leon')).data.students.length,6);
+ assert.equal((await P.open(changed.text,'orientacion','FRJ508')).data.students.length,6);assert.equal((await P.open(changed.text,'orientacion','Nutria42Leon')).data.students.length,6);
  assert.ok((await P.open(changed.text,'12345678Z','Toro05Leon')).data.students.every(s=>s.Grupo==='B'));
  await assert.rejects(P.open(changed.text,'87654321X','Lince72Delfin'),/incorrectos/);
  assert.equal(changed.revision,2);assert.ok(!JSON.stringify(changed.manifest).includes('12345678Z'));assert.ok(!JSON.stringify(changed.manifest).includes('Toro05Leon'));

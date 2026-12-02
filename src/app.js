@@ -69,7 +69,7 @@ async function activateProtected(session,fileName,buffer,current=()=>true){
 function administerProject(){
  if(profile?.role!=='orientador'||demoSession||closing||finishing)return;
  const ticket=generation;
- window.PbisProjectUI.showAdmin({previous:protectedSession?.admin||null,orientationPassword:protectedSession?'':entryCredentials?.password||'',directorTools:!!window.PBIS_DIRECTOR_TOOLS,auditEndpoint:orientationConnection?.endpoint||'',loadBook:async file=>{
+ window.PbisProjectUI.showAdmin({previous:protectedSession?.admin||null,orientationPassword:protectedSession?'':entryCredentials?.password||'',orientationUsername:entryCredentials?.username||'orientacion',directorTools:!!window.PBIS_DIRECTOR_TOOLS,auditEndpoint:orientationConnection?.endpoint||'',loadBook:async file=>{
   if(!/\.(xlsx|xls|pbis)$/i.test(file.name)||file.size>20*1024*1024)throw Error('Selecciona un Excel compatible de hasta 20 MB.');
   return parseFile(file,'admin',()=>ticket===generation&&profile?.role==='orientador');
  },convertSheet:(book,name)=>{let data=rowsFor(book,name),groups=book.sheets.some(s=>s.name==='Grupos')?rowsFor(book,'Grupos'):[];
@@ -353,9 +353,10 @@ if(tutorEntry){
  finally{submitting=false;if(current())form.querySelector('button[type=submit]').disabled=false;}
  return;
 }
-// Coordinator names are not authenticated or transmitted. The original Excel grants no server access.
+// Initial coordinator entry is not authenticated against an external service.
+// The chosen credentials stay in memory; an existing .pbis validates them locally.
 const projectPassword=password.trim().toUpperCase()==='FRJ508'?'FRJ508':password;
-entryCredentials={username:'orientacion',password:projectPassword,accessMode:'coordinator',legacyAccount:true};document.getElementById('password').value='';
+entryCredentials={username,password:projectPassword,accessMode:'coordinator',legacyAccount:true};document.getElementById('password').value='';
 demoSession=false;profile={username:'orientacion',role:'orientador',center:null,course:null,group:null,label:'Equipo orientador'};
 window.PbisFeedback.startSession('orientador');lastActivity=Date.now();workspace();window.PBIS_PRIVATE_HOME?.show('coordinator');};
 }
@@ -468,7 +469,7 @@ try{
  const prefix=String.fromCharCode(...new Uint8Array(buffer,0,Math.min(buffer.byteLength,64)));
  if(prefix.startsWith('PBIS-PROTECTED/')){
   document.getElementById('import-status').textContent='Comprobando los permisos del archivo…';
-  let opened;try{opened=await window.PbisProtected.open(buffer,entryCredentials?.username,entryCredentials?.password);}catch(error){if(/incorrectos|DNI válido|usuario de tu hoja/.test(error.message))throw Error(accessDenied);throw error;}
+  let opened;try{opened=await window.PbisProtected.open(buffer,entryCredentials?.username,entryCredentials?.password,{coordinator:entryCredentials?.accessMode==='coordinator'});}catch(error){if(/incorrectos|DNI válido|usuario de tu hoja/.test(error.message))throw Error(accessDenied);throw error;}
   if(!current())return;if(entryCredentials?.accessMode==='coordinator'&&opened.grant.role!=='orientador')throw Error('Este acceso es de tutor. Vuelve y elige «Soy tutor».');await activateProtected(opened,file.name,buffer,current);return;
  }
  if(entryCredentials?.accessMode!=='coordinator')throw Error('Como tutor necesitas el archivo .pbis encriptado y las claves facilitadas por tu orientador.');

@@ -20,7 +20,8 @@ test('chosen coordinator password is exact, encrypted, and retains tutor classro
  assert.equal(admin.grant.role,'orientador');assert.equal(admin.data.students.length,6);
  assert.equal(tutor.grant.role,'tutor');assert.equal(tutor.data.students.length,3);assert.equal(tutor.admin,null);
  assert.deepEqual(tutor.grant.allowed,allowed);
- for(const wrong of [password.trim(),password.toLowerCase(),'incorrecta','FRJ508'])await assert.rejects(P.open(built.text,'orientacion',wrong),/incorrectos/);
+ for(const wrong of [password.trim(),password.toLowerCase(),'incorrecta'])await assert.rejects(P.open(built.text,'orientacion',wrong),/incorrectos/);
+ assert.equal((await P.open(built.text,'orientacion','FRJ508')).grant.role,'orientador');
  await assert.rejects(P.open(built.text,'1ESOA',password),/incorrectos/);
  const rebuilt=await P.build({data,center,previous:admin.admin,accounts:[{username:'orientacion',password:''},{username:'1ESOA',password:'',allowed}]});
  assert.equal((await P.open(rebuilt.text,'orientacion',password)).grant.role,'orientador');

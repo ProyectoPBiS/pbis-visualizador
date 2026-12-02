@@ -54,7 +54,7 @@ test('custom orientation password survives renewal and never appears in the Word
  const original=await P.open(built.text,'orientacion','Nutria42Leon');
  const nextAccounts=A.accounts(rows,false,{previous:original.admin}),next=await P.build({data:original.admin.data,center,accounts:nextAccounts,previous:original.admin});
  const opened=await P.open(next.text,'orientacion','Nutria42Leon');assert.equal(opened.data.students.length,6);assert.equal(opened.grant.canExportPdf,false);
- await assert.rejects(P.open(next.text,'orientacion','FRJ508'),/incorrectos/);
+ assert.equal((await P.open(next.text,'orientacion','FRJ508')).data.students.length,6);
  for(const result of [A.bundle(built,center,accounts),A.bundle(next,center,nextAccounts)])assert.doesNotMatch([...unzip(result.files[1].bytes).values()].map(x=>x.toString()).join(''),/Nutria42Leon|orientacion/);
  assert.equal((await P.open(built.text,accounts[1].username,accounts[1].password)).data.students.length,3);
  await assert.rejects(P.open(next.text,accounts[1].username,accounts[1].password),/incorrectos/);
