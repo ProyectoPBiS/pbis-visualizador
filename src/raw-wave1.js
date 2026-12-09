@@ -38,8 +38,8 @@ function selections(value,known,field,byId,selfId,deduplicateMediator=false){
     if(/^(redes|beliefs)/.test(field)&&id===selfId)throw Error('La pregunta '+field+' contiene una autonominación no admitida.');
     return {id,label};
   });
-  // Only project administration opts in: repeated identical mediation choices
-  // from one respondent count once. Conflicting ratings remain invalid.
+  // Coordinator administration and direct Excel consultation opt in: identical
+  // mediation choices from one respondent count once. Conflicts remain invalid.
   if(field==='mediador'&&deduplicateMediator){
     const unique=new Map();
     for(const choice of result){
@@ -239,6 +239,11 @@ function convert(rows,{deduplicateMediator=false}={}){
      // Preserve only ID, direction and the survey's two intensity levels in memory.
      // Names, when supplied, remain in this file's display field.
      row.relaciones_red=x.rel?.map(({id:target,label})=>({id:target,tipo:/buena relaci.n$/.test(label)?'amistad':'rechazo',intensidad:label.startsWith('muy ')?2:1}))??null;
+     // Optional directed nominations for the classroom drawing. Keep self choices
+     // so its fill can remain separate from nominations received from peers.
+     // These are already validated answers, not a second import/calculation path.
+     row.bullying_red=x.bull?.map(({id:target})=>({id:target}))??null;
+     row.mediacion_red=x.med?.map(({id:target,label})=>({id:target,tipo:/buena mediaci.n$/.test(label)?'positiva':'negativa',intensidad:label.startsWith('muy ')?2:1}))??null;
      row.amistad_declarada_n=x.pos?.size??null;row.rechazo_declarado_n=x.neg?.size??null;
      row.rechazo_clase_declarada_n=x.neg?[...x.neg].filter(target=>centerIds.get(target).course===x.course&&centerIds.get(target).group===x.group).length:null;
      row.amistad_recibida_n=hasRel?incoming('pos',id):null;row.rechazo_recibido_n=hasRel?incoming('neg',id):null;

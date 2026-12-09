@@ -208,6 +208,25 @@
       }
     });
     const seenGroups = new Set(), classCodes = new Set();
+    // Older projects contain counts only. Never infer absent nomination links
+    // from those counts; an explicit empty array is a known empty response.
+    students.forEach(row => {
+      for (const field of ['bullying_red', 'mediacion_red']) {
+        if (!own(row, field)) continue;
+        if (row[field] == null) { row[field] = null; continue; }
+        if (!Array.isArray(row[field])) throw new Error('ID ' + row.ID + ': ' + field + ' debe ser una lista de nominaciones.');
+        const targets = new Set(), fields = field === 'bullying_red' ? ['id'] : ['id', 'tipo', 'intensidad'];
+        row[field] = row[field].map(link => {
+          if (!link || typeof link !== 'object' || Array.isArray(link) || Object.keys(link).some(k => !fields.includes(k))) throw new Error('ID ' + row.ID + ': nominación no válida en ' + field + '.');
+          const target = cleanText(link.id), peer = studentsById.get(target);
+          if (!peer || peer.Campus !== row.Campus || targets.has(target)) throw new Error('ID ' + row.ID + ': nominación duplicada o ajena al centro en ' + field + '.');
+          targets.add(target);
+          if (field === 'bullying_red') return {id: target};
+          if (!['positiva', 'negativa'].includes(link.tipo) || ![1, 2].includes(link.intensidad)) throw new Error('ID ' + row.ID + ': tipo o intensidad de mediación no válido.');
+          return {id: target, tipo: link.tipo, intensidad: link.intensidad};
+        });
+      }
+    });
     const groups = rawGroups.map(row => {
       identifiers(row, 'La hoja Grupos');
       const key = groupKey(row);

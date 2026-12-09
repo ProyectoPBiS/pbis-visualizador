@@ -42,16 +42,28 @@ function canExportPdf(account){return pdfPermission(account?.canExportPdf,true);
 const classKey=r=>JSON.stringify([r.Centro||r.Campus,r.Curso,r.Grupo]);
 function classes(data){return [...new Map(data.students.map(r=>[classKey(r),{key:classKey(r),center:r.Centro||r.Campus,course:r.Curso,group:r.Grupo}])).values()];}
 function pick(row,keys){return Object.fromEntries(keys.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]));}
+const nominationFields=['bullying_red','mediacion_red'];
+function nominationSnapshot(row,ids){
+ const result={};
+ for(const field of nominationFields){
+  if(!Object.hasOwn(row,field))continue;
+  if(row[field]==null){result[field]=null;continue;}
+  if(!Array.isArray(row[field]))fail('Nominaciones no válidas en '+field+'.');
+  if(row[field].some(link=>!link||typeof link!=='object'||Array.isArray(link)))fail('Nominación no válida en '+field+'.');
+  result[field]=row[field].filter(link=>ids.has(link.id)).map(link=>pick(link,field==='bullying_red'?['id']:['id','tipo','intensidad']));
+ }
+ return result;
+}
 function snapshot(data,allowed){
  const keys=new Set(allowed),rows=data.students.filter(r=>keys.has(classKey(r))),ids=new Set(rows.map(r=>r.ID));
- return {schema:'pbis.snapshot.v1',students:rows.map(r=>({...pick(r,[...textFields,...numericFields,...booleanFields]),relaciones_red:Array.isArray(r.relaciones_red)?r.relaciones_red.filter(l=>ids.has(l.id)).map(l=>pick(l,['id','tipo','intensidad'])):null,incidencias_calculo:Array.isArray(r.incidencias_calculo)?r.incidencias_calculo.filter(x=>['mediación','predicciones','relaciones'].includes(x)):[]})),groups:data.groups.filter(r=>keys.has(classKey(r))).map(r=>pick(r,groupFields)),warnings:[]};
+ return {schema:'pbis.snapshot.v1',students:rows.map(r=>({...pick(r,[...textFields,...numericFields,...booleanFields]),relaciones_red:Array.isArray(r.relaciones_red)?r.relaciones_red.filter(l=>ids.has(l.id)).map(l=>pick(l,['id','tipo','intensidad'])):null,...nominationSnapshot(r,ids),incidencias_calculo:Array.isArray(r.incidencias_calculo)?r.incidencias_calculo.filter(x=>['mediación','predicciones','relaciones'].includes(x)):[]})),groups:data.groups.filter(r=>keys.has(classKey(r))).map(r=>pick(r,groupFields)),warnings:[]};
 }
 function validateSnapshot(data,allowed){
  if(!data||data.schema!=='pbis.snapshot.v1'||!Array.isArray(data.students)||!data.students.length||data.students.length>10000||!Array.isArray(data.groups)||data.groups.length>1000)fail('Los datos del proyecto no son válidos.');
- const keys=new Set(allowed),ids=new Set(data.students.map(r=>r.ID));
+ const keys=new Set(allowed),ids=new Set(data.students.map(r=>r.ID)),byId=new Map(data.students.map(r=>[r.ID,r]));
  if(ids.size!==data.students.length||data.students.some(r=>!keys.has(classKey(r)))||data.groups.some(r=>!keys.has(classKey(r))))fail('Los datos no coinciden con las aulas autorizadas.');
  for(const row of data.students){
-  if(Object.keys(row).some(k=>![...textFields,...numericFields,...booleanFields,'relaciones_red','incidencias_calculo'].includes(k)))fail('El proyecto contiene campos no permitidos.');
+  if(Object.keys(row).some(k=>![...textFields,...numericFields,...booleanFields,'relaciones_red',...nominationFields,'incidencias_calculo'].includes(k)))fail('El proyecto contiene campos no permitidos.');
   for(const k of textFields)if(row[k]!=null&&(!string(row[k],narrativeFields.includes(k)?4000:k==='Nombre'?300:200)))fail('Texto no válido en '+k+'.');
   for(const k of numericFields)if(row[k]!=null&&(!Number.isFinite(row[k])||Math.abs(row[k])>1e9))fail('Número no válido en '+k+'.');
   for(const field of ['centralidad_reportada_n','popularidad_reportada_n'])if(row[field]!=null&&(!Number.isInteger(row[field])||row[field]<0||row[field]>((row.ambito_nominaciones==='centro'?row.n_centro:row.n_clase)||data.students.length)-1))fail('Recuento no válido en '+field+'.');
@@ -60,6 +72,17 @@ function validateSnapshot(data,allowed){
   if(crtFields.every(field=>row[field]!=null)&&row.crt_aciertos!=null&&crtFields.reduce((sum,field)=>sum+row[field],0)!==row.crt_aciertos)fail('Los aciertos por pregunta no coinciden con crt_aciertos.');
   for(const k of booleanFields)if(row[k]!=null&&typeof row[k]!=='boolean')fail('Indicador no válido.');
   if(row.incidencias_calculo!=null&&(!Array.isArray(row.incidencias_calculo)||row.incidencias_calculo.some(x=>!['mediación','predicciones','relaciones'].includes(x))))fail('Incidencias no válidas.');
+  for(const field of nominationFields){
+   if(!Object.hasOwn(row,field)||row[field]===null)continue;
+   if(!Array.isArray(row[field])||row[field].length>data.students.length)fail('Nominaciones no válidas en '+field+'.');
+   const seen=new Set(),fields=field==='bullying_red'?['id']:['id','tipo','intensidad'];
+   for(const link of row[field]){
+    const peer=link&&byId.get(link.id);
+    if(!link||typeof link!=='object'||Array.isArray(link)||!peer||(peer.Centro||peer.Campus)!==(row.Centro||row.Campus)||seen.has(link.id)||Object.keys(link).some(k=>!fields.includes(k)))fail('La red de nominaciones incluye un vínculo no autorizado.');
+    if(field==='mediacion_red'&&(!['positiva','negativa'].includes(link.tipo)||![1,2].includes(link.intensidad)))fail('Tipo o intensidad de mediación no válido.');
+    seen.add(link.id);
+   }
+  }
   if(row.relaciones_red!==null){
    if(!Array.isArray(row.relaciones_red)||row.relaciones_red.length>data.students.length)fail('Red no válida.');
    const seen=new Set();for(const l of row.relaciones_red){if(!l||!ids.has(l.id)||l.id===row.ID||seen.has(l.id)||!['amistad','rechazo'].includes(l.tipo)||![1,2].includes(l.intensidad)||Object.keys(l).some(k=>!['id','tipo','intensidad'].includes(k)))fail('La red incluye un vínculo no autorizado.');seen.add(l.id);}

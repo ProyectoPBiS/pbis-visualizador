@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const C=window.PbisCore,N=window.PbisStudentNetwork,G=window.PbisClassNetwork,root=document.getElementById('root'),E=C.escapeHtml;
+const C=window.PbisCore,N=window.PbisStudentNetwork,G=window.PbisClassNetwork,A=window.PbisClassNetworkArco,root=document.getElementById('root'),E=C.escapeHtml;
 const rosterReviews=window.PbisRosterReview.createStore();
 let relationshipReach='school',networkScope='group',navigationSnapshots=[];
 let profile=null,books={data:null},dataset=null,view='group',selection={center:'',course:'',group:'',student:''},rosterSort={key:'student',direction:'asc'},generation=0,lastActivity=Date.now(),entryCredentials=null;
@@ -483,7 +483,7 @@ if(protectedSession)return;
 if(demoSession&&sourceMode!=='demo')return;
 if(!demoSession&&entryCredentials?.accessMode!=='coordinator'){document.getElementById('import-error').textContent=accessDenied;return;}
 try{let data=rowsFor(books.data,document.getElementById('sheet-data').value),meta=books.data.sheets.some(x=>x.name==='Grupos')?rowsFor(books.data,'Grupos'):[],conversionWarnings=[];
-if(window.PbisWave1?.isWave1(data)){const converted=window.PbisWave1.convert(data);data=converted.students;meta=converted.groups;conversionWarnings=converted.warnings;}
+if(window.PbisWave1?.isWave1(data)){const converted=window.PbisWave1.convert(data,{deduplicateMediator:entryCredentials?.accessMode==='coordinator'});data=converted.students;meta=converted.groups;conversionWarnings=converted.warnings;}
 const all=C.validateAndJoin(data,null,meta);const scoped=C.scopeRows(all.students,profile).map(row=>({...row,Nombre:C.displayName(row.Nombre||row.ID)}));if(!scoped.length)throw Error('No hay estudiantes del curso o aula asignados a esta cuenta. Comprueba las columnas Curso y Grupo (aula).');dataset={students:scoped,groups:all.groups.filter(g=>scoped.some(s=>s.Campus===g.Campus&&s.Curso===g.Curso&&s.Grupo===g.Grupo)),warnings:[...conversionWarnings,...all.warnings]};
 const preferred=scoped.find(row=>row.Nombre==='Ana M.')||scoped[0];selection={center:profile.center||preferred.Campus,course:profile.course||preferred.Curso,group:preferred.Grupo,student:preferred.ID};document.getElementById('import-error').textContent='';document.getElementById('import-status').textContent=`${scoped.length.toLocaleString('es-ES')} estudiantes disponibles para tu perfil. ${dataset.warnings.join(' ')}`;document.getElementById('import-status').className='status success';document.getElementById('import-summary').textContent=`${scoped.length.toLocaleString('es-ES')} estudiantes · ${scoped.some(row=>row.Nombre)?'Con nombres':'Consulta por códigos'}`;document.getElementById('import-details').open=false;document.getElementById('tab-group').disabled=false;document.getElementById('tab-roster').disabled=false;document.getElementById('tab-student').disabled=false;view='group';document.getElementById('main').classList.add('results-mode');changeView(canViewCenter()?'center':'group');document.getElementById(canViewCenter()?'tab-center':'tab-group').focus();registerOrientationConsultation();}
 catch(error){dataset=null;document.getElementById('filters').innerHTML='';document.getElementById('filters').classList.add('hidden');document.getElementById('report-content').innerHTML=empty('Revisa el mensaje de validación y el archivo de datos.');document.getElementById('import-error').textContent=error.message;document.getElementById('import-status').textContent='';document.getElementById('import-details').open=true;}
@@ -545,11 +545,20 @@ function renderReport(){
  const meta=dataset.groups.find(g=>g.Campus===selection.center&&g.Curso===selection.course&&g.Grupo===selection.group);
  const scopedList=resultFilter?(resultFilter.ids?(resultFilter.scope==='center'?centerRows:rows).filter(r=>resultFilter.ids.includes(r.ID)):window.PbisConsultationUI.filter(resultFilter.scope==='center'?centerRows:rows,resultFilter.key,resultFilter.reach||relationshipReach)):rows;
  const hasPdf=canExportPdf()&&(view==='group'||view==='center'&&canViewCenter()||view==='student');
- const report=view==='center'?centerReport(centerRows):view==='group'?groupReportBrief(rows,meta)+'<div class="class-next"><button id="open-roster" class="btn" type="button">Ver lista de aula →</button></div>':view==='roster'?rosterReport(scopedList):view==='network'?'<article class="report">'+reportHero(selection.course+' · '+selection.group,'','Red de relaciones')+'<div class="report-body">'+G.view(rows)+'</div></article>':studentReport(rows.find(x=>x.ID===selection.student)||rows[0],rows,centerRows);
+ const report=view==='center'?centerReport(centerRows):view==='group'?groupReportBrief(rows,meta)+'<div class="class-next"><button id="open-roster" class="btn" type="button">Ver lista de aula →</button></div>':view==='roster'?rosterReport(scopedList):view==='network'?'<article class="report">'+reportHero(selection.course+' · '+selection.group,'','Red de relaciones')+'<div class="report-body">'+A.view()+'</div></article>':studentReport(rows.find(x=>x.ID===selection.student)||rows[0],rows,centerRows);
  const feedbackBlock={center:'center',group:'group',roster:'roster',student:'roster',network:'network'}[view];
  const reportActions='<div class="pdf-toolbar report-actions">'+(['center','group'].includes(view)?'<button id="open-current-network" class="quiet">Ver red '+(view==='center'?'por clase':'de la clase')+'</button>':'')+(hasPdf?'<button id="export-pdf" class="btn" type="button">'+(view==='center'?'Descargar Informe PDF del Colegio':view==='group'?'Descargar Informe PDF General de la Clase':'Descargar Informe PDF del Alumno')+'</button>':'')+appFeedbackButton(feedbackBlock)+'</div>';
  const filterNote=view==='roster'&&resultFilter?'<div class="result-filter"><strong>'+E(resultFilter.label||window.PbisConsultationUI.labels[resultFilter.key])+' · '+scopedList.length+(scopedList.length===1?' estudiante':' estudiantes')+'</strong><button id="clear-result" class="quiet" type="button">Volver al '+(resultFilter.scope==='center'?'centro':'aula')+'</button></div>':'';
  document.getElementById('report-content').innerHTML=reportActions+importQualityNote(centerRows)+filterNote+report;
+ if(view==='network')A.mount(document.querySelector('.arco-network'),rows,centerRows,{restricted:profile?.role==='tutor',onStudent:row=>{
+  const allowed=(profile?.role==='tutor'?currentRows():dataset.students).find(r=>r.ID===row.ID&&r.Campus===selection.center);
+  if(!allowed)return;
+  studentOrigin='network';selection={center:allowed.Campus,course:allowed.Curso,group:allowed.Grupo,student:allowed.ID};changeView('student');focusReportHeading();
+ },onRoom:row=>{
+  if(profile?.role==='tutor')return;
+  const allowed=dataset.students.find(r=>r.ID===row.ID&&r.Campus===selection.center);if(!allowed)return;
+  selection={center:allowed.Campus,course:allowed.Curso,group:allowed.Grupo,student:allowed.ID};changeView('network');focusReportHeading();
+ }});
  if(view==='group')document.getElementById('open-roster').onclick=()=>{resultFilter=null;changeView('roster');focusReportHeading();};
  if(['roster','group','center'].includes(view))document.querySelectorAll('.student-link[data-student-id]').forEach(button=>button.onclick=()=>{
   const row=dataset.students.find(row=>row.ID===button.dataset.studentId);if(!row)return;

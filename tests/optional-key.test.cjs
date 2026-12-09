@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.resolve(__dirname,'..'),core=require('../src/core.js'),fixtures=JSON.parse(fs.readFileSync(path.join(root,'data/fixtures.json')));
 function table(name,records){const headers=[...new Set(records.flatMap(r=>Object.keys(r)))];return {name,rows:[headers,...records.map(r=>headers.map(h=>r[h]??null))]};}
 function app(dataRows=fixtures.students,username='orientacion'){
- const elements=new Map();
+ const elements=new Map(),networkMounts=[];
  class Element{
   constructor(){this.files=[];this.value='';this.disabled=false;this.classList={add(){},remove(){},toggle(){}};this.html='';}
   set innerHTML(html){this.html=html;for(const [,id]of html.matchAll(/\bid="([^"]+)"/g))elements.set(id,new Element());}
@@ -18,12 +18,15 @@ function app(dataRows=fixtures.students,username='orientacion'){
  const books=[{sheets:[table('Datos',dataRows),table('Grupos',fixtures.groups.filter(r=>classKeys.has(JSON.stringify([r.Campus||r.Centro,r.Curso,r.Grupo]))))]}];
  class Worker{postMessage(){const book=books.shift();queueMicrotask(()=>this.onmessage({data:book}));}terminate(){}}
  const context={document,PbisPrivateHome:{mount(){return {show(){},destroy(){}}}},PbisFeedbackModel:require('../src/feedback-model.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisProtected:require('../src/protected-project.js'),PbisCore:core,PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisReviewBatch:require('../src/review-batch.js'),PBIS_PROFILES:JSON.parse(fs.readFileSync(path.join(root,'data/profiles.json'))),PbisFeedback:{reset(){},startSession(){},closeContext(){},sessionSnapshot(){return {opinions:[]}},hasPending(){return false}},Worker,Blob,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},setTimeout(){return 1;},clearTimeout(){},setInterval(){},addEventListener(){},console};context.PBIS_PARSER='test worker';context.window=context;
+ // The real renderer is exercised in browser tests. Capture the application's
+ // mount boundary here so this small DOM harness can verify its authorized data.
+ context.PbisClassNetworkArco={view:require('../src/class-network-arco.js').view,mount(panel,rows,contextRows,options){networkMounts.push({panel,rows,contextRows,options});}};
  for(const file of ['lazy-resources.js','usage-terms.js','comparison.js','integration.js','private-charts.js','tutor-validation.js','app.js'])vm.runInNewContext(fs.readFileSync(path.join(root,'src',file),'utf8'),context);
  const el=id=>elements.get(id);
  el(username==='orientacion'?'choose-coordinator':'choose-tutor').onclick();
  el('username').value=username;el('password').value=context.PBIS_PROFILES.find(profile=>profile.username===username).password;el('login-terms').checked=true;el('login-form').onsubmit({preventDefault(){}});
  const file=async(kind,name)=>{el('file-'+kind).files=[{name,size:100,arrayBuffer:async()=>new ArrayBuffer(1)}];await el('file-'+kind).onchange();el('sheet-'+kind).value='Datos';};
- return {el,file,submit:()=>el('login-form').onsubmit({preventDefault(){}})};
+ return {el,file,network:()=>networkMounts.at(-1),submit:()=>el('login-form').onsubmit({preventDefault(){}})};
 }
 test('app loads one .pbis file, uses embedded names and invalidates on replacement',async()=>{
  const f=app();await f.file('data','datos.pbis');assert.equal(f.el('show-reports').disabled,false);
@@ -99,7 +102,11 @@ test('orientation sees centre-wide totals and class network navigation',async()=
  f.el('tab-group').onclick();
  assert.doesNotMatch(f.el('report-content').innerHTML,/overview-structure|Separación entre comunidades|Desigualdad de buenas relaciones|Centralización del aula/);
  assert.match(f.el('report-content').innerHTML,/Ver red de la clase/);
- f.el('open-current-network').onclick();assert.match(f.el('report-content').innerHTML,/class-network/);
+ f.el('open-current-network').onclick();assert.match(f.el('report-content').innerHTML,/arco-network/);
+ const mounted=f.network();assert.ok(mounted);assert.equal(mounted.options.restricted,false);
+ assert.ok(mounted.rows.length>0);const selected=mounted.rows[0];
+ assert.ok(mounted.rows.every(row=>row.Campus===selected.Campus&&row.Curso===selected.Curso&&row.Grupo===selected.Grupo));
+ assert.deepEqual(mounted.contextRows.map(row=>row.ID).sort(),fixtures.students.filter(row=>(row.Campus||row.Centro)===selected.Campus).map(row=>row.ID).sort());
 
 });
 

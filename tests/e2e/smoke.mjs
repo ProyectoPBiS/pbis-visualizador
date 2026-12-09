@@ -26,17 +26,10 @@ const sourceStudents=C.validateAndJoin(X.utils.sheet_to_json(workbook.Sheets.Dat
 const classRows=demoData.students.filter(s=>s.Centro==='Centro 3705'&&s.Curso==='1.º ESO'&&s.Grupo==='A');
 const classIds=new Set(classRows.map(s=>s.ID));
 const expectedMentionIds=classRows.filter(s=>(s.bullying_companeros_n||0)+(s.bullying_autorreporte==='Sí'?1:0)>=2).map(s=>s.ID).sort();
-// Independent expectation: one same-sign mutual pair, no unilateral/mixed pairs.
+// Independent expectation: one directed observed nomination per source/target.
 const expectedEdges=[];
-for(let i=0;i<classRows.length;i++)for(let j=i+1;j<classRows.length;j++){
- const a=classRows[i],b=classRows[j];
- const forward=(a.respondio==='No'?[]:a.relaciones_red||[]).filter(e=>e.id===b.ID);
- const reverse=(b.respondio==='No'?[]:b.relaciones_red||[]).filter(e=>e.id===a.ID);
- const links=[...forward,...reverse].filter(e=>['amistad','rechazo'].includes(e.tipo)&&[1,2].includes(e.intensidad));
- if(!forward.length||!reverse.length||new Set(links.map(e=>e.tipo)).size!==1)continue;
- const intensity=(Math.max(...forward.map(e=>e.intensidad))+Math.max(...reverse.map(e=>e.intensidad)))/2;
- expectedEdges.push([...([a.ID,b.ID].sort()),String(Number((intensity*1.6).toFixed(2)))]);
-}
+for(const a of classRows)for(const edge of a.respondio==='No'?[]:a.relaciones_red||[])
+ if(classIds.has(edge.id)&&edge.id!==a.ID&&['amistad','rechazo'].includes(edge.tipo))expectedEdges.push(['s:'+a.ID,'s:'+edge.id,edge.tipo==='amistad'?'pos':'neg',edge.intensidad===2?'3.5':'1.6']);
 page.on('pageerror',error=>errors.push(error.message));
 await page.addInitScript(()=>{for(const name of ['localStorage','sessionStorage','indexedDB'])Object.defineProperty(window,name,{get(){throw Error('Persistent storage forbidden');}});});
 await page.route('**/*',async route=>{
@@ -60,15 +53,19 @@ try{
   assert.ok(await page.locator('.roster-table tbody tr').count()>0);
   assert.equal(await page.locator('#tab-review').count(),0);
   await page.locator('#tab-network').click();
-  const panel=page.locator('.class-network'),toggle=panel.locator('[data-class-network-layout-toggle]');
-  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
-  const signature=()=>panel.locator('[data-class-from]').evaluateAll(edges=>edges.map(e=>[e.dataset.classFrom,e.dataset.classTo,e.getAttribute('stroke-width')]));
+  const panel=page.locator('.arco-network');
+  assert.equal(await panel.locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'true');
+  await panel.locator('[data-arco-layer="pos"]').click();await panel.locator('[data-arco-layer="neg"]').click();
+  assert.equal(await panel.locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'false');
+  assert.equal(await panel.locator('[data-arco-ring="flag"],[data-arco-kind="flag"]').count(),0);
+  const signature=()=>panel.locator('[data-arco-from^="s:"]').evaluateAll(edges=>edges.map(e=>[e.dataset.arcoFrom,e.dataset.arcoTo,e.dataset.arcoKind,e.getAttribute('stroke-width')]));
+  const positions=()=>panel.locator('.arco-student').evaluateAll(nodes=>nodes.map(n=>[n.dataset.arcoToken,n.getAttribute('transform')]));
   const before=await signature();assert.deepEqual([...before].sort(),[...expectedEdges].sort());
-  await toggle.click();assert.equal(await panel.locator('.class-network-ring').count(),1);await toggle.click();assert.deepEqual(await signature(),before);
+  const initial=await positions();await panel.locator('[data-arco-mutual]').check();assert.deepEqual(await positions(),initial);await panel.locator('[data-arco-mutual]').uncheck();assert.deepEqual(await signature(),before);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await panel.locator('[data-class-student="00253"]').click();assert.equal(await panel.locator('[data-class-network-highlight]').inputValue(),'00253');
-  assert.equal(await panel.locator('[data-class-student="00253"].is-selected').count(),1);
-  await panel.locator('[data-class-student="00253"]').click();assert.equal(await panel.locator('[data-class-network-highlight]').inputValue(),'');assert.equal(await page.locator('#tab-network').getAttribute('aria-selected'),'true');
+  await panel.locator('[data-arco-token="s:00253"]').click();assert.equal(await panel.locator('[data-arco-picker]').inputValue(),'s:00253');
+  assert.equal(await panel.locator('[data-arco-token="s:00253"].is-selected').count(),1);
+  await panel.locator('[data-arco-token="s:00253"]').click();assert.equal(await panel.locator('[data-arco-picker]').inputValue(),'');assert.equal(await page.locator('#tab-network').getAttribute('aria-selected'),'true');
 
  }
  await page.locator('#logout').click();assert.equal(sent.length,0);
@@ -107,6 +104,6 @@ try{
  await page.locator('#tab-roster').click();assert.equal(await page.locator('.non-participation-report').count(),0);
  await page.locator('#logout').click();assert.equal(sent.length,2);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log(JSON.stringify({ok:true,directDemo:true,clickableCounts:true,communities:true,nonParticipationRemoved:true,appOnlyMailAndRetry:true,profiles:profiles.length,offlineEmbeddedDemo:true,widths:[1360,390,320]}));
+ console.log(JSON.stringify({ok:true,directDemo:true,clickableCounts:true,directedNetwork:true,nonParticipationRemoved:true,appOnlyMailAndRetry:true,profiles:profiles.length,offlineEmbeddedDemo:true,widths:[1360,390,320]}));
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 

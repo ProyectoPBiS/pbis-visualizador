@@ -18,7 +18,7 @@ function classroomProject(data,profile){
  })());return cache.get(profile.username);
 }
 function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,protocol="https:"}={}){
- const elements=new Map(),fetches=[],navigations=[],listeners={};let tutorProject=null,opinions=[],sessionRole='tutor',demoMode=false,resets=0,feedbackTarget=null,now=Date.now(),interval,idCounter=0;
+ const elements=new Map(),fetches=[],navigations=[],listeners={},networkMounts=[];let tutorProject=null,opinions=[],sessionRole='tutor',demoMode=false,resets=0,feedbackTarget=null,now=Date.now(),interval,idCounter=0;
  class Clock extends Date{static now(){return now;}}
  class Element{
   constructor(id=''){this.id=id;this.value='';this.disabled=false;this.isConnected=true;this.dataset={};this.classList={add(){},remove(){},toggle(){}};this.listeners={};this.children=[];this.html='';}
@@ -36,6 +36,9 @@ function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,pr
  const table=(name,rows)=>{const headers=[...new Set(rows.flatMap(row=>Object.keys(row)))];return {name,rows:[headers,...rows.map(row=>headers.map(h=>row[h]??null))]};};
  class Worker{postMessage(){queueMicrotask(()=>this.onmessage({data:{sheets:[table('Datos',data.students),table('Grupos',data.groups)]}}));}terminate(){}}
  const context={TextDecoder,TextEncoder,MutationObserver:class{observe(){}disconnect(){}},clearInterval(){},PbisPrivateHome:{mount(){return {show(){},destroy(){}}}},PbisAccessAudit:{create(){return {sessionId:'test-session',enqueue:()=>Promise.resolve(),pending:()=>false,dispose(){},flush(){}}}},Date:Clock,document,Worker,Blob,AbortController,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},console,setTimeout(){return 1},clearTimeout(){},setInterval(fn,ms){if(ms!==5*60*1000)interval=fn;return 1;},addEventListener(type,fn){listeners[type]=fn;},location:{hash:'',protocol,assign:url=>navigations.push(url)},PBIS_HOME:'index.html',PBIS_PROFILES:profiles,PBIS_DEMO_DATA:demo,PBIS_BATCH:{endpoint:'https://test.invalid/form'},PbisProtected:require('../src/protected-project.js'),PbisCore:require('../src/core.js'),PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisFeedbackModel:{...require('../src/feedback-model.js'),classCode:async()=> 'AULA-test',newId:()=> require('node:crypto').randomUUID()},PBIS_FEEDBACK:{version:'0.10.17',recipient:'pbis_usuario@outlook.es'},PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisReviewBatch:{studentCode:async(c,id)=>'coded-'+id,create:value=>({...value,message:'batch-test'})},PbisFeedback:{reset(){resets++;opinions=[];demoMode=false},open(value){feedbackTarget=value.scope==='app'?value:value.target},startSession(_role,{demo=false}={}){sessionRole=_role;demoMode=demo},closeContext(){},sessionSnapshot:()=>({sessionCode:'00000000-0000-4000-8000-000000000001',opinions}),hasPending:()=>false,acknowledge(){opinions=[];}},fetch:async(url,options)=>{fetches.push({url,options});if(waitForSend)await waitForSend;return {ok:!failSend,status:failSend?500:200,json:async()=>({ok:!failSend})}}};
+ // Browser tests exercise the real renderer; this DOM harness captures the
+ // actual application callbacks to test navigation and permission boundaries.
+ context.PbisClassNetworkArco={view:require('../src/class-network-arco.js').view,mount(panel,rows,contextRows,options){networkMounts.push({panel,rows,contextRows,options});}};
  context.history={state:null,replaceState(value){this.state=value;},pushState(value){this.state=value;}};
  context.PBIS_PARSER='test worker';context.window=context;for(const file of ['lazy-resources.js','usage-terms.js','comparison.js','integration.js','private-charts.js','tutor-validation.js','app.js'])vm.runInNewContext(read('src/'+file),context);
  const el=id=>elements.get(id);
@@ -58,7 +61,7 @@ function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,pr
  const addOpinion=async()=>addAppOpinion('group','group',4,'Prueba sin envío real');
 
  const addAppOpinion=(sheet,section,rating,comment,kind='opinion')=>{opinions.push(context.PbisFeedbackModel.makeAppOpinion({scope:'app',sessionCode:'00000000-0000-4000-8000-000000000001',role:sessionRole,sheet,section,rating,comment,kind,version:'0.10.17'}));context.PBIS_UPDATE_CLOSE?.();};
- return {el,login,upload,addOpinion,addAppOpinion,historyState:()=>({...context.history.state}),feedbackTarget:()=>feedbackTarget,fetches,navigations,demoMode:()=>demoMode,resets:()=>resets,listeners,tick:ms=>{now+=ms;return interval();},setFailSend:value=>{failSend=value;},setDraftCount:value=>{context.PbisFeedback.draftCount=()=>value;}};
+ return {el,login,upload,addOpinion,addAppOpinion,network:()=>networkMounts.at(-1),historyState:()=>({...context.history.state}),feedbackTarget:()=>feedbackTarget,fetches,navigations,demoMode:()=>demoMode,resets:()=>resets,listeners,tick:ms=>{now+=ms;return interval();},setFailSend:value=>{failSend=value;},setDraftCount:value=>{context.PbisFeedback.draftCount=()=>value;}};
 }
 
 test('browser back restores an authorized list but never restores a previous session',async()=>{
@@ -71,21 +74,53 @@ test('browser back restores an authorized list but never restores a previous ses
  assert.equal(f.el('report-content').innerHTML,current);
  assert.notEqual(f.historyState().pbisGeneration,saved.pbisGeneration);
 });
-test('class network toggles connections without opening a student profile',async()=>{
+test('class network mounts its authorized scope and opens only permitted students',async()=>{
  for(const username of ['orientacion','tutoria1eso']){
   const f=fixture();await f.login(username);await f.upload();
   f.el('tab-network').onclick();const html=f.el('report-content').innerHTML;
-  const currentCourse=username==='orientacion'?'4.º Primaria':'1.º ESO';assert.equal((html.match(/data-class-student=/g)||[]).length,demo.students.filter(r=>r.Campus==='Centro 3705'&&r.Curso===currentCourse&&r.Grupo==='A').length);
-  assert.match(html,/class-network-heading/);
-  const select={value:''},status={textContent:''};
-  const nodes=[...html.matchAll(/data-class-student="([^"]+)"/g)].map(m=>({dataset:{classStudent:m[1]},classList:{toggle(){}}}));
-  const panel={querySelector:q=>q==='[data-class-network-highlight]'?select:status,querySelectorAll:q=>q==='[data-class-student]'?nodes:[]};
-  const click=id=>f.el('report-content').listeners.click({preventDefault(){},target:{closest:selector=>selector==='a[data-class-student]'?{dataset:{classStudent:id},closest:()=>panel}:null}});
-  click('not-in-this-class');assert.match(f.el('report-content').innerHTML,/class-network-heading/);
-  const id=html.match(/data-class-student="([^"]+)"/)[1];click(id);
-  assert.equal(select.value,id);assert.equal(f.el('report-content').innerHTML,html);
-  click(id);assert.equal(select.value,'');assert.equal(f.el('report-content').innerHTML,html);
+  assert.match(html,/arco-network/);
+  const mounted=f.network(),restricted=username!=='orientacion',currentCourse=restricted?'1.º ESO':'4.º Primaria';
+  const expected=demo.students.filter(row=>row.Campus==='Centro 3705'&&row.Curso===currentCourse&&row.Grupo==='A');
+  assert.deepEqual(mounted.rows.map(row=>row.ID).sort(),expected.map(row=>row.ID).sort());
+  assert.equal(mounted.options.restricted,restricted);
+  const expectedContext=restricted?expected:demo.students.filter(row=>row.Campus==='Centro 3705');
+  assert.deepEqual(mounted.contextRows.map(row=>row.ID).sort(),expectedContext.map(row=>row.ID).sort());
+  const foreignClass=demo.students.find(row=>row.Campus==='Centro 3705'&&row.Curso!==currentCourse),foreignCenter=demo.students.find(row=>row.Campus!=='Centro 3705');
+  for(const row of [{ID:'not-in-this-class'},foreignCenter]){
+   mounted.options.onStudent(row);assert.equal(f.el('report-content').innerHTML,html);
+  }
+  mounted.options.onStudent(foreignClass);
+  if(restricted)assert.equal(f.el('report-content').innerHTML,html);
+  else{
+   assert.match(f.el('report-content').innerHTML,/student-brief student-reference/);
+   assert.ok(f.el('filters').innerHTML.includes('value="'+C.escapeHtml(foreignClass.ID)+'" selected'),'Coordinator opens the actual same-centre student, including another classroom');
+  }
+  mounted.options.onStudent(mounted.rows[0]);
+  assert.doesNotMatch(f.el('report-content').innerHTML,/arco-network/);
+  assert.match(f.el('report-content').innerHTML,/student-brief student-reference/);
+  assert.ok(f.el('filters').innerHTML.includes('value="'+C.escapeHtml(mounted.rows[0].ID)+'" selected'));
   assert.equal(f.fetches.length,0);
+ }
+});
+
+test('class network room navigation rejects foreign centers and tutor classes outside the grant',async()=>{
+ for(const username of ['orientacion','tutoria1eso']){
+  const f=fixture();await f.login(username);await f.upload();await f.addOpinion();f.el('tab-network').onclick();
+  const mounted=f.network(),html=f.el('report-content').innerHTML,filters=f.el('filters').innerHTML;
+  const foreignCenter=demo.students.find(row=>row.Campus!=='Centro 3705');
+  for(const row of [{ID:'not-in-this-center',Campus:'Centro 3705'},foreignCenter]){
+   mounted.options.onRoom(row);assert.equal(f.el('report-content').innerHTML,html);assert.equal(f.el('filters').innerHTML,filters);
+  }
+  const otherClass=demo.students.find(row=>row.Campus==='Centro 3705'&&row.Curso!==mounted.rows[0].Curso);
+  mounted.options.onRoom(otherClass);
+  if(username==='orientacion'){
+   assert.notEqual(f.network(),mounted);assert.ok(f.network().rows.some(row=>row.ID===otherClass.ID));
+   assert.ok(f.network().rows.every(row=>row.Campus===otherClass.Campus&&row.Curso===otherClass.Curso&&row.Grupo===otherClass.Grupo));
+  }else{
+   assert.equal(f.network(),mounted);assert.equal(f.el('report-content').innerHTML,html);assert.equal(f.el('filters').innerHTML,filters);
+  }
+  assert.equal(f.fetches.length,0);await f.el('logout').onclick();assert.equal(f.fetches.length,0);
+  await f.el('review-preview-send').onclick();assert.equal(f.fetches.length,1,'Network navigation preserves feedback until explicit confirmation');
  }
 });
 test('coordinator and generated classroom accounts load their exact scope and clear it before the next session',async()=>{
@@ -151,7 +186,7 @@ test('brand waits for a confirmed batch before clearing the session and navigati
 });
 test('network cards open the related class and preserve course restrictions and feedback state',async()=>{
  const C=require('../src/core.js'),make=(id,course,group,links)=>{
-  const row={...demo.students[0],ID:id,Campus:'Centro 3705',Centro:'Centro 3705',Curso:course,Grupo:group,Nombre:null,n_clase:1,n_centro:3,ambito_nominaciones:'centro',escala_indicadores:'comparativa',relaciones_red:links,centralidad_eigenvector:null,centralidad_reportada_n:null,popularidad_reportada_n:null,mediacion_negativa_n:null};
+  const row={...demo.students[0],ID:id,Campus:'Centro 3705',Centro:'Centro 3705',Curso:course,Grupo:group,Nombre:null,n_clase:1,n_centro:3,ambito_nominaciones:'centro',escala_indicadores:'comparativa',relaciones_red:links,bullying_red:[],mediacion_red:[],centralidad_eigenvector:null,centralidad_reportada_n:null,popularidad_reportada_n:null,mediacion_negativa_n:null};
   for(const key of [...C.SCORE_COLUMNS,...C.COUNT_COLUMNS,...Object.keys(row).filter(k=>k.startsWith('pred_')||k.includes('_clase_')&&k.endsWith('_n'))])row[key]=null;
   row.amistad_declarada_n=links.filter(x=>x.tipo==='amistad').length;row.rechazo_declarado_n=links.filter(x=>x.tipo==='rechazo').length;
   return row;

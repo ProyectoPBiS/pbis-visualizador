@@ -39,9 +39,17 @@ try{
  }
  assert.deepEqual(input.buffer,before);
  await page.locator('.protected-dialog [data-close]').click();await page.locator('#coordinator-results').click();
+ await page.evaluate(()=>{const original=window.PbisWave1;window.PbisWave1={...original,convert(...args){const result=original.convert(...args);window.__mediatorDirectResult=structuredClone(result);return result;}};});
  await page.locator('#file-data').setInputFiles(input);await page.locator('#show-reports:not([disabled])').waitFor();await page.locator('#show-reports').click();
- await page.locator('#import-error').filter({hasText:'mediador contiene un ID repetido'}).waitFor();
- await page.locator('#admin-project').click();const conflicting=structuredClone(rows);conflicting[0].mediador=stamp+'U1 (Buena mediación) | U1 (Mala mediación)';
+ await page.locator('#tab-network:not([disabled])').waitFor();
+ assert.equal(await page.locator('#import-error').textContent(),'');assert.match(await page.locator('#import-status').textContent(),/21 estudiantes disponibles/);
+ assert.deepEqual(await page.evaluate(()=>window.__mediatorDirectResult),clean,'Direct consultation matches the clean input in every field');
+ const conflicting=structuredClone(rows);conflicting[0].mediador=stamp+'U1 (Buena mediación) | U1 (Mala mediación)';
+ await page.goto(pathToFileURL(path.join(root,'release/PBIS.html')).href);
+ await page.locator('#choose-coordinator').click();await page.locator('#username').fill('coordinacion-prueba');await page.locator('#password').fill('clave-sintetica');await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();await page.locator('#coordinator-results').click();
+ await page.locator('#file-data').setInputFiles(payload(conflicting));await page.locator('#show-reports:not([disabled])').waitFor();await page.locator('#show-reports').click();
+ await page.locator('#import-error').filter({hasText:'valoraciones diferentes'}).waitFor();assert.equal(await page.locator('#tab-network').isDisabled(),true);
+ await page.locator('#admin-project').click();
  await page.locator('#admin-file').setInputFiles(payload(conflicting));await page.locator('#admin-status').filter({hasText:'valoraciones diferentes'}).waitFor();
  assert.equal(await page.locator('[name=allowed]').count(),0);assert.equal(await page.locator('#admin-build').isDisabled(),true);
  // Optional local regression with a user-supplied workbook: never copied, downloaded or logged.
@@ -51,5 +59,5 @@ try{
   assert.equal(await page.locator('[name=allowed]:checked').count(),6);assert.ok(original.equals(await fs.readFile(file)));
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log(JSON.stringify({ok:true,administrationOnly:true,duplicateChoicesCountOnce:true,allResultsMatchCleanInput:true,sixTutorAccesses:true,directImportUnchanged:true,conflictingRatingsRejected:true,originalUnchanged:true,noExternalRequests:true,userWorkbookChecked:!!process.env.PBIS_MEDIATOR_FILE}));
+ console.log(JSON.stringify({ok:true,administrationAndDirectCoordinatorImport:true,duplicateChoicesCountOnce:true,allResultsMatchCleanInput:true,sixTutorAccesses:true,directImportMatchesCleanInput:true,conflictingRatingsRejectedInBothFlows:true,originalUnchanged:true,noExternalRequests:true,userWorkbookChecked:!!process.env.PBIS_MEDIATOR_FILE}));
 }finally{await browser.close();}

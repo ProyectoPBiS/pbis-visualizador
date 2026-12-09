@@ -18,7 +18,7 @@ function bullyingFilterFixture(){
  return Array.from({length:18},(_,i)=>({...template,'Usuario Id':'U'+(i+1),'Alumno Id':'A'+(i+1),Grupo:i<9?'A':'B',Nombre:null,Apellidos:null,redes1:stamp+'Nadie',beliefs1:stamp+'Nadie',mediador:stamp+'Nadie',bullying:stamp+'Nadie'}));
 }
 
-test('project administration counts identical mediation repetitions once without altering the input or other results',()=>{
+test('coordinator imports count identical mediation repetitions once without altering the input or other results',()=>{
  const options={deduplicateMediator:true};
  for(const label of ['Buena mediación','Muy buena mediación','Mala mediación','Muy mala mediación']){
    const rows=fixture();rows[0].mediador=stamp+`U2 (${label}) | U3 (${label})`;
@@ -28,7 +28,7 @@ test('project administration counts identical mediation repetitions once without
    assert.deepEqual(actual,expected);
    assert.deepEqual(C.validateAndJoin(actual.students,null,actual.groups),C.validateAndJoin(expected.students,null,expected.groups));
    assert.deepEqual(rows,snapshot);
-   assert.throws(()=>W.convert(rows),/mediador contiene un ID repetido/,'Direct results import keeps its original validation');
+   assert.throws(()=>W.convert(rows),/mediador contiene un ID repetido/,'Callers that do not opt in retain strict validation');
  }
 });
 
