@@ -18,6 +18,48 @@ function bullyingFilterFixture(){
  return Array.from({length:18},(_,i)=>({...template,'Usuario Id':'U'+(i+1),'Alumno Id':'A'+(i+1),Grupo:i<9?'A':'B',Nombre:null,Apellidos:null,redes1:stamp+'Nadie',beliefs1:stamp+'Nadie',mediador:stamp+'Nadie',bullying:stamp+'Nadie'}));
 }
 
+test('project administration counts identical mediation repetitions once without altering the input or other results',()=>{
+ const options={deduplicateMediator:true};
+ for(const label of ['Buena mediación','Muy buena mediación','Mala mediación','Muy mala mediación']){
+   const rows=fixture();rows[0].mediador=stamp+`U2 (${label}) | U3 (${label})`;
+   const expected=W.convert(rows);
+   rows[0].mediador=stamp+`U2 (${label}) | U3 (${label}) | U2 (${label}) | U3 (${label}) | U2 (${label})`;
+   const snapshot=structuredClone(rows),actual=W.convert(rows,options);
+   assert.deepEqual(actual,expected);
+   assert.deepEqual(C.validateAndJoin(actual.students,null,actual.groups),C.validateAndJoin(expected.students,null,expected.groups));
+   assert.deepEqual(rows,snapshot);
+   assert.throws(()=>W.convert(rows),/mediador contiene un ID repetido/,'Direct results import keeps its original validation');
+ }
+});
+
+test('mediation deduplication is per respondent and per study, including normalized labels',()=>{
+ const rows=fixture();rows[0].mediador=stamp+'U2 (Buena mediación)';rows[2].mediador=stamp+'U2 (Buena mediación)';
+ const other=rows.map(r=>({...r,Estudio:'9002'}));
+ const expected=W.convert([...rows,...other]);
+ rows[0].mediador+=' | U2 (BUENA MEDIACION)';rows[2].mediador+=' | U2 (Buena mediación)';other[0].mediador+=' | U2 (Buena mediación)';
+ const actual=W.convert([...rows,...other],{deduplicateMediator:true});
+ assert.deepEqual(actual,expected);
+ assert.deepEqual(actual.students.filter(r=>r.ID==='U2').map(r=>r.mediacion_n),[2,2]);
+});
+
+test('administration still rejects conflicting mediation ratings, unknown people and invalid categories',()=>{
+ for(const value of ['U2 (Buena mediación) | U2 (Mala mediación)','U2 (Buena mediación) | U2 (Muy buena mediación)']){
+   const rows=fixture();rows[0].mediador=stamp+value;
+   assert.throws(()=>W.convert(rows,{deduplicateMediator:true}),/valoraciones diferentes/);
+ }
+ for(const [value,error] of [['UNKNOWN (Buena mediación) | UNKNOWN (Buena mediación)',/ID que no existe/],['U2 (Otra) | U2 (Otra)',/Categoría de mediación/],['U2 | U2',/Falta la valoración/]]){
+   const rows=fixture();rows[0].mediador=stamp+value;assert.throws(()=>W.convert(rows,{deduplicateMediator:true}),error);
+ }
+});
+
+test('administration does not relax duplicate validation for other questions',()=>{
+ for(const field of ['redes1','redes2','beliefs1','beliefs2','bullying','central','popular']){
+   const rows=fixture();if(field.startsWith('redes'))rows[0].redes1=rows[0].redes2=null;if(field.startsWith('beliefs'))rows[0].beliefs1=rows[0].beliefs2=null;
+   const choice='U2'+(/^(redes|beliefs)/.test(field)?' (Buena relación)':'');rows[0][field]=stamp+choice+' | '+choice;
+   assert.throws(()=>W.convert(rows,{deduplicateMediator:true}),/ID repetido/);
+ }
+});
+
 test('reported centrality counts distinct other respondents across classrooms in the same centre without replacing eigenvector',()=>{
  const rows=fixture(),baseline=W.convert(rows);
  rows[0].central=stamp+'U1 | U2';rows[1].central=stamp+'U1';rows[2].central=stamp+'U1';

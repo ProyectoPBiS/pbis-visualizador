@@ -60,6 +60,7 @@ jobs:
       - name: Probar administración y permisos PDF
         run: |
           node tests/e2e/admin-clean.mjs
+          node tests/e2e/mediator-duplicates.mjs
           node tests/e2e/pdf-permissions.mjs
       - name: Probar registro con receptor simulado
         run: node tests/e2e/access-audit.mjs

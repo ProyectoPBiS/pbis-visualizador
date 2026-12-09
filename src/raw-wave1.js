@@ -28,7 +28,7 @@ function demographics(raw,warnings){
 const score=(a,b)=>a===null||a===undefined||!b?null:Math.round(100*a/b)/10;
 function course(v){const s=clean(v),n=s.match(/^([1-6])\s*[^\w\d]*\s*(primaria|eso|bachillerato)$/i);if(n)return n[1]+'.º '+(n[2].toLowerCase()==='eso'?'ESO':n[2].toLowerCase()==='primaria'?'Primaria':'Bachillerato');if(s)return s;throw Error('Falta Curso en una fila de la base Wave 1.');}
 function isWave1(rows){return Array.isArray(rows)&&rows.length>0&&needed.every(h=>Object.prototype.hasOwnProperty.call(rows[0],h));}
-function selections(value,known,field,byId,selfId){
+function selections(value,known,field,byId,selfId,deduplicateMediator=false){
   if(!known)return null;
   const raw=answer(value);if(!raw||/^(ninguno|ninguna|nadie)$/i.test(raw))return [];
   const result=raw.split(/\s*\|\s*/).map(piece=>{
@@ -38,14 +38,25 @@ function selections(value,known,field,byId,selfId){
     if(/^(redes|beliefs)/.test(field)&&id===selfId)throw Error('La pregunta '+field+' contiene una autonominación no admitida.');
     return {id,label};
   });
+  // Only project administration opts in: repeated identical mediation choices
+  // from one respondent count once. Conflicting ratings remain invalid.
+  if(field==='mediador'&&deduplicateMediator){
+    const unique=new Map();
+    for(const choice of result){
+      const previous=unique.get(choice.id);
+      if(previous&&previous.label!==choice.label)throw Error('La pregunta mediador contiene valoraciones diferentes para una misma persona.');
+      if(!previous)unique.set(choice.id,choice);
+    }
+    return [...unique.values()];
+  }
   if(new Set(result.map(x=>x.id)).size!==result.length)throw Error('La pregunta '+field+' contiene un ID repetido.');
   return result;
 }
 // In this questionnaire, proceeding past bullying requires choosing somebody
 // or "Nadie". An entry timestamp alone does not establish that it was answered.
 function bullyingKnown(raw){return !!answer(raw.bullying)||!!clean(raw.end)||['fqbullying','stopbullying','conductas','mediador'].some(field=>!!answer(raw[field]));}
-function nominations(item,field,known,byId){
-  const result=selections(item.raw[field],known||!!answer(item.raw[field]),field,byId,item.id);
+function nominations(item,field,known,byId,deduplicateMediator=false){
+  const result=selections(item.raw[field],known||!!answer(item.raw[field]),field,byId,item.id,deduplicateMediator);
   // This explicit export error invalidates the question, not the whole record.
   // Do not turn unclassified links into zero nominations or partial answers.
   if(result?.some(link=>link.label==='error en relacion')){item.issues.push(field);return null;}
@@ -167,7 +178,7 @@ function networkMetrics(A,answered=A.map(()=>true)){
   return {eigen,eigenOr,centralization,gini:gini(incoming),...louvain(U),density:n>1?total/(n*(n-1)):null,incoming,outgoing,reciprocal};
 }
 
-function convert(rows){
+function convert(rows,{deduplicateMediator=false}={}){
  if(!isWave1(rows))throw Error('Esta hoja no tiene la estructura Wave 1 final. Selecciona «Users» o una hoja Datos ya calculada.');
  const optional=Object.keys(rows[0]).reduce((map,key)=>(map.set(normalized(key),key),map),new Map());
  const givenColumn=optional.get('nombre'),familyColumn=optional.get('apellidos');
@@ -183,7 +194,7 @@ function convert(rows){
      const relField=responseField(x.raw,'redes'),predField=responseField(x.raw,'beliefs');
      x.rel=relField?nominations(x,relField,true,centerIds):null;
      x.pred=predField?nominations(x,predField,true,centerIds):null;
-     x.med=nominations(x,'mediador',!!clean(x.raw.emediador),centerIds);
+     x.med=nominations(x,'mediador',!!clean(x.raw.emediador),centerIds,deduplicateMediator);
      x.bull=selections(x.raw.bullying,bullyingKnown(x.raw),'bullying',centerIds,x.id);
      x.central=selections(x.raw.central,!!answer(x.raw.central),'central',centerIds,x.id);
      x.popular=selections(x.raw.popular,!!answer(x.raw.popular),'popular',centerIds,x.id);

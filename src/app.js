@@ -73,7 +73,7 @@ function administerProject(){
   if(!/\.(xlsx|xls|pbis)$/i.test(file.name)||file.size>20*1024*1024)throw Error('Selecciona un Excel compatible de hasta 20 MB.');
   return parseFile(file,'admin',()=>ticket===generation&&profile?.role==='orientador');
  },convertSheet:(book,name)=>{let data=rowsFor(book,name),groups=book.sheets.some(s=>s.name==='Grupos')?rowsFor(book,'Grupos'):[];
-  if(window.PbisWave1.isWave1(data)){const converted=window.PbisWave1.convert(data);data=converted.students;groups=converted.groups;}
+  if(window.PbisWave1.isWave1(data)){const converted=window.PbisWave1.convert(data,{deduplicateMediator:true});data=converted.students;groups=converted.groups;}
   return C.validateAndJoin(data,null,groups);
  }});
 }
