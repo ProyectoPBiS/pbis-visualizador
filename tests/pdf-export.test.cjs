@@ -103,3 +103,35 @@ test('empty centre, class and student PDFs have no result sections; zeros and pa
 });
 
 test('Top rankings keep abbreviated names and show course and group',()=>{const input=structuredClone(data);Object.assign(input.students[0],{Nombre:'Laura Martín Díaz',popularidad_reportada_n:7});const report=PDF.model({view:'center',selection,...input,identity:orient});const entry=report.sections.find(s=>s.title==='Top 3 populares').cards.find(c=>c.question==='Laura M. D.');assert.ok(entry);assert.equal(entry.classLabel,[input.students[0].Curso,input.students[0].Grupo].join(' · '));});
+
+test('completion label counts completed questionnaires, retaining partial answers in the report',()=>{
+ const input=structuredClone(data);input.students[0].respondio='Parcial';
+ const report=PDF.model({view:'center',selection,...input,identity:orient});
+ assert.deepEqual(report.context,['5 de 6 han completado el cuestionario']);
+ assert.equal(report.roster.length,6);
+ assert.ok(report.schoolCharts.cognitive.every(item=>item.n===6));
+});
+
+test('short centre charts share pages without losing sections or overflowing large class lists',async()=>{
+ const previous=global.window,jsPDF=require('../vendor/jspdf.umd.min.js').jsPDF;
+ let document,texts;
+ global.window={jspdf:{jsPDF:function(...args){
+  document=new jsPDF(...args);texts=[];const text=document.text.bind(document);
+  document.text=(value,x,y,...rest)=>{texts.push({value:Array.isArray(value)?value.join(' '):String(value),y});return text(value,x,y,...rest);};
+  return document;
+ }},PbisPdfCrypto:{normalizeDni:v=>v,protect:async bytes=>new Blob([bytes],{type:'application/pdf'})}};
+ try{
+  const report=PDF.model({view:'center',selection,...data,identity:orient});
+  await PDF.generate(report,{password:'test'});
+  assert.ok(document.getNumberOfPages()<8,'Two-class report should compact the former eight pages');
+  for(const heading of ['Resultados del colegio','% de Buenas y Malas relaciones','Relaciones positivas nombradas por alumno','Relaciones negativas nombradas por alumno','Bullying por clases','Bienestar por clases','Test cognitivo por clases'])assert.ok(texts.some(item=>item.value===heading),heading);
+  for(const label of report.schoolCharts.classes.map(c=>c.label))assert.equal(texts.filter(item=>item.value===label).length,6,'Every class is retained in all six charts');
+  const large=structuredClone(report),labels=Array.from({length:36},(_,i)=>'Clase de prueba con denominación extensa '+(i+1));
+  for(const key of ['relations','bullying','classes'])large.schoolCharts[key]=labels.map(label=>({...report.schoolCharts[key][0],label}));
+  await PDF.generate(large,{password:'test'});
+  for(const label of labels)assert.equal(texts.filter(item=>item.value===label).length,6,label);
+  assert.ok(texts.every(item=>!item.value.includes('(continuación) (continuación)')));
+  const body=texts.filter(item=>item.y>=25&&item.y<285);
+  assert.ok(body.every(item=>item.y<=278),'Content stays above the footer');
+ }finally{global.window=previous;}
+});

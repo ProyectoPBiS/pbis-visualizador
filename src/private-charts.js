@@ -16,11 +16,11 @@ function comparisonRows(rows){
  const groups=new Map();for(const r of rows){const key=JSON.stringify([r.Campus,r.Curso,r.Grupo]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  return [...groups].map(([id,members])=>{const rates=UI.relationshipRates(members);return {id,label:[members[0].Curso,members[0].Grupo].join(' '),course:members[0].Curso,n:members.length,respondents:rates.positive===null?0:rates.responses,good:rates.positive??0,bad:rates.negative??0};});
 }
-function mount(host,rows,onList){
+function mount(host,rows,onList,onClass=null,onBullyingClass=null){
  const school=model(rows);
  const relationsHost=host.querySelector('[data-relations-comparison]'),bullyingHost=host.querySelector('[data-bullying-comparison]');
- if(relationsHost)root.PBISComparison.mountRows(relationsHost,comparisonRows(rows));
- if(bullyingHost)root.PBISComparison.mountBullying(bullyingHost,school);
+ if(relationsHost)root.PBISComparison.mountRows(relationsHost,comparisonRows(rows),onClass);
+ if(bullyingHost)root.PBISComparison.mountBullying(bullyingHost,school,onBullyingClass);
  for(const kind of ['neae','newcomer'])root.PBISIntegration.mount(host.querySelector('[data-integration="'+kind+'"]'),school,kind,key=>{
   const match=/^integration_(neae|newcomer|migrant)_([01])$/.exec(key);if(!match)return;
   const selected=school.students.filter(s=>s.demographics[match[1]]===(match[2]==='0')&&s.relationsAnswered&&s.schoolMutualCount===0);

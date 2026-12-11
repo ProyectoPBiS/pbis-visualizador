@@ -65,7 +65,7 @@ test('removed technical coverage footer stays absent from simplified reports',as
   f.el('tab-'+tab).onclick();
   const html=f.el('report-content').innerHTML;
   assert.doesNotMatch(html,/class="consultation-context"|Faltan respuestas sobre relaciones del 9 % del centro/);
-  if(['center','group'].includes(tab))assert.match(html,/han respondido al cuestionario/);
+  if(['center','group'].includes(tab))assert.match(html,/han completado el cuestionario/);
  }
 });
 test('export errors remain visible in every view and disappear when selecting another centre',async()=>{

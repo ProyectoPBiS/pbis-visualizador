@@ -32,7 +32,11 @@ function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,pr
   replaceChildren(){this.children=[];}remove(){this.isConnected=false;elements.delete(this.id);}cloneNode(){return new Element();}
  }
  for(const id of ['root','help','close-help'])elements.set(id,new Element(id));
- const body=new Element('body'),document={body,getElementById:id=>elements.get(id),querySelector:selector=>selector==='meta[name="pbis-distribution"]'?(distribution?{getAttribute:()=>distribution}:null):selector==='.brand-home'?elements.get('brand'):body,querySelectorAll:selector=>selector==='.brand-home'?[elements.get('brand')].filter(Boolean):[],createElement:()=>new Element(),addEventListener(){}};
+ const body=new Element('body'),document={body,getElementById:id=>elements.get(id),querySelector:selector=>selector==='meta[name="pbis-distribution"]'?(distribution?{getAttribute:()=>distribution}:null):selector==='.brand-home'?elements.get('brand'):body,querySelectorAll:selector=>{
+ if(selector==='.brand-home')return [elements.get('brand')].filter(Boolean);
+ if(selector==='.student-link[data-student-id]')return [...(elements.get('report-content')?.innerHTML||'').matchAll(/class="student-link" data-student-id="([^"]+)"/g)].map(([,id])=>{const b=new Element('student:'+id);b.dataset.studentId=id;elements.set(b.id,b);return b;});
+ return [];
+},createElement:()=>new Element(),addEventListener(){}};
  const table=(name,rows)=>{const headers=[...new Set(rows.flatMap(row=>Object.keys(row)))];return {name,rows:[headers,...rows.map(row=>headers.map(h=>row[h]??null))]};};
  class Worker{postMessage(){queueMicrotask(()=>this.onmessage({data:{sheets:[table('Datos',data.students),table('Grupos',data.groups)]}}));}terminate(){}}
  const context={TextDecoder,TextEncoder,MutationObserver:class{observe(){}disconnect(){}},clearInterval(){},PbisPrivateHome:{mount(){return {show(){},destroy(){}}}},PbisAccessAudit:{create(){return {sessionId:'test-session',enqueue:()=>Promise.resolve(),pending:()=>false,dispose(){},flush(){}}}},Date:Clock,document,Worker,Blob,AbortController,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},console,setTimeout(){return 1},clearTimeout(){},setInterval(fn,ms){if(ms!==5*60*1000)interval=fn;return 1;},addEventListener(type,fn){listeners[type]=fn;},location:{hash:'',protocol,assign:url=>navigations.push(url)},PBIS_HOME:'index.html',PBIS_PROFILES:profiles,PBIS_DEMO_DATA:demo,PBIS_BATCH:{endpoint:'https://test.invalid/form'},PbisProtected:require('../src/protected-project.js'),PbisCore:require('../src/core.js'),PbisStudentNetwork:require('../src/student-network.js'),PbisClassNetwork:require('../src/class-network.js'),PbisRosterReview:require('../src/roster-review.js'),PbisConsultationUI:require('../src/consultation-ui.js'),PbisFeedbackModel:{...require('../src/feedback-model.js'),classCode:async()=> 'AULA-test',newId:()=> require('node:crypto').randomUUID()},PBIS_FEEDBACK:{version:'0.10.17',recipient:'pbis_usuario@outlook.es'},PbisLinkedFeedback:require('../src/linked-feedback.js'),PbisReviewBatch:{studentCode:async(c,id)=>'coded-'+id,create:value=>({...value,message:'batch-test'})},PbisFeedback:{reset(){resets++;opinions=[];demoMode=false},open(value){feedbackTarget=value.scope==='app'?value:value.target},startSession(_role,{demo=false}={}){sessionRole=_role;demoMode=demo},closeContext(){},sessionSnapshot:()=>({sessionCode:'00000000-0000-4000-8000-000000000001',opinions}),hasPending:()=>false,acknowledge(){opinions=[];}},fetch:async(url,options)=>{fetches.push({url,options});if(waitForSend)await waitForSend;return {ok:!failSend,status:failSend?500:200,json:async()=>({ok:!failSend})}}};
@@ -41,6 +45,10 @@ function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,pr
  context.PbisClassNetworkArco={view:require('../src/class-network-arco.js').view,mount(panel,rows,contextRows,options){networkMounts.push({panel,rows,contextRows,options});}};
  context.history={state:null,replaceState(value){this.state=value;},pushState(value){this.state=value;}};
  context.PBIS_PARSER='test worker';context.window=context;for(const file of ['lazy-resources.js','usage-terms.js','comparison.js','integration.js','private-charts.js','tutor-validation.js','app.js'])vm.runInNewContext(read('src/'+file),context);
+ const pop= listeners.popstate;listeners.popstate=event=>{context.history.state=event.state;pop(event);};
+ let openBullyingClass;const mountBullying=context.PBISComparison.mountBullying;context.PBISComparison.mountBullying=(host,school,onClass)=>{openBullyingClass=onClass;return mountBullying(host,school,onClass);};
+ let openComparisonClass;const mountComparison=context.PBISComparison.mountRows;
+ context.PBISComparison.mountRows=(host,rows,onClass)=>{openComparisonClass=onClass;return mountComparison(host,rows,onClass);};
  const el=id=>elements.get(id);
  const login=async(username,password)=>{
   tutorProject=null;const p=profiles.find(p=>p.username===username);
@@ -61,7 +69,7 @@ function fixture({failSend=false,data=demo,waitForSend=null,distribution=null,pr
  const addOpinion=async()=>addAppOpinion('group','group',4,'Prueba sin envío real');
 
  const addAppOpinion=(sheet,section,rating,comment,kind='opinion')=>{opinions.push(context.PbisFeedbackModel.makeAppOpinion({scope:'app',sessionCode:'00000000-0000-4000-8000-000000000001',role:sessionRole,sheet,section,rating,comment,kind,version:'0.10.17'}));context.PBIS_UPDATE_CLOSE?.();};
- return {el,login,upload,addOpinion,addAppOpinion,network:()=>networkMounts.at(-1),historyState:()=>({...context.history.state}),feedbackTarget:()=>feedbackTarget,fetches,navigations,demoMode:()=>demoMode,resets:()=>resets,listeners,tick:ms=>{now+=ms;return interval();},setFailSend:value=>{failSend=value;},setDraftCount:value=>{context.PbisFeedback.draftCount=()=>value;}};
+ return {el,login,upload,addOpinion,addAppOpinion,openComparisonClass:id=>openComparisonClass?.(id),openBullyingClass:id=>openBullyingClass?.(id),network:()=>networkMounts.at(-1),historyState:()=>({...context.history.state}),feedbackTarget:()=>feedbackTarget,fetches,navigations,demoMode:()=>demoMode,resets:()=>resets,listeners,tick:ms=>{now+=ms;return interval();},setFailSend:value=>{failSend=value;},setDraftCount:value=>{context.PbisFeedback.draftCount=()=>value;}};
 }
 
 test('browser back restores an authorized list but never restores a previous session',async()=>{
@@ -70,9 +78,9 @@ test('browser back restores an authorized list but never restores a previous ses
  f.el('tab-student').onclick();assert.notEqual(f.el('report-content').innerHTML,list);
  f.listeners.popstate({state:saved});assert.equal(f.el('report-content').innerHTML,list);
  await f.el('logout').onclick();await f.login('tutoria2eso');await f.upload();
- const current=f.el('report-content').innerHTML;f.listeners.popstate({state:saved});
+ const current=f.el('report-content').innerHTML,currentHistory=f.historyState();f.listeners.popstate({state:saved});
  assert.equal(f.el('report-content').innerHTML,current);
- assert.notEqual(f.historyState().pbisGeneration,saved.pbisGeneration);
+ assert.notEqual(currentHistory.pbisGeneration,saved.pbisGeneration);
 });
 test('class network mounts its authorized scope and opens only permitted students',async()=>{
  for(const username of ['orientacion','tutoria1eso']){
@@ -500,4 +508,69 @@ test('PDF buttons expose only the current class, centre or individual report',as
  const orientador=fixture();await orientador.login('orientacion');await orientador.upload();
  assert.match(orientador.el('report-content').innerHTML,/Descargar Informe PDF del Colegio/);
  assert.doesNotMatch(orientador.el('report-content').innerHTML,/export-pdf-students|Descargar Informe PDF Por Alumno/);
+});
+
+
+test('class comparison opens the exact selected school and restores it on Back, without changing ordinary defaults',async()=>{
+ const f=fixture();await f.login('orientacion');await f.upload();
+ const schoolHistory=f.historyState();
+ f.el('center').onchange({target:{value:'Centro 3884'}});
+ f.openComparisonClass(JSON.stringify(['Centro 3705','2.º Bachillerato','C']));assert.equal(f.network(),undefined,'A tile cannot open another school');
+ f.openComparisonClass(JSON.stringify(['Centro 3884','2.º Bachillerato','C']));
+ assert.ok(f.network().rows.length);assert.ok(f.network().rows.every(r=>r.Campus==='Centro 3884'&&r.Curso==='2.º Bachillerato'&&r.Grupo==='C'));
+ assert.equal(f.network().options.initialRelations,true);assert.equal(f.network().options.restricted,false);
+ const networkHistory=f.historyState();f.network().options.onStudent(f.network().rows[0]);f.el('back-to-roster').onclick();assert.equal(f.network().options.initialRelations,true);
+ f.listeners.popstate({state:schoolHistory});assert.match(f.el('filters').innerHTML,/value="Centro 3884" selected/);assert.match(f.el('report-content').innerHTML,/Información general del colegio/);
+ f.listeners.popstate({state:networkHistory});assert.equal(f.network().options.initialRelations,true);assert.ok(f.network().rows.every(r=>r.Campus==='Centro 3884'&&r.Grupo==='C'));
+ f.el('tab-network').onclick();assert.equal(f.network().options.initialRelations,false);
+ f.el('tab-center').onclick();f.openComparisonClass(JSON.stringify(['Centro 3884','1.º ESO','A']));assert.equal(f.network().options.initialRelations,true);
+ f.el('tab-group').onclick();f.el('open-current-network').onclick();assert.equal(f.network().options.initialRelations,false);
+ assert.equal(f.fetches.length,0);
+});
+
+
+test('current history snapshot follows class filters and restores both Back and Forward',async()=>{
+ const f=fixture();await f.login('orientacion');await f.upload();f.el('tab-roster').onclick();
+ const listState=f.historyState();f.el('course').onchange({target:{value:'2.º ESO'}});f.el('group').onchange({target:{value:'C'}});
+ const list=f.el('report-content').innerHTML;
+ f.el('tab-student').onclick();const studentState=f.historyState();f.el('next-student').onclick();const pupil=f.el('report-content').innerHTML;
+ f.listeners.popstate({state:listState});assert.equal(f.el('report-content').innerHTML,list);assert.match(f.el('filters').innerHTML,/value="2.º ESO" selected/);assert.match(f.el('filters').innerHTML,/value="C" selected/);
+ f.listeners.popstate({state:studentState});assert.equal(f.el('report-content').innerHTML,pupil);
+});
+
+test('network exploration returns to its source class even after a coordinator opens another class pupil',async()=>{
+ const f=fixture();await f.login('orientacion');await f.upload();f.el('tab-network').onclick();
+ const mounted=f.network(),source=mounted.rows[0],saved={mode:'relations',relations:['neg'],mediation:['med'],chosen:source.ID,outside:true,hidden:[],mutual:false,zoom:1.5,scrollLeft:10,scrollTop:20};
+ mounted.options.onStateChange(saved);const history=f.historyState();
+ const external=demo.students.find(r=>r.Campus===source.Campus&&r.Curso!==source.Curso);
+ mounted.options.onStudent(external);f.el('back-to-roster').onclick();assert.deepEqual(f.network().options.initialState,saved);assert.equal(f.network().rows[0].Curso,source.Curso);
+ f.listeners.popstate({state:history});assert.deepEqual(f.network().options.initialState,saved);
+ f.network().options.onStudent(external);f.el('tab-network').onclick();assert.deepEqual(f.network().options.initialState,saved);assert.equal(f.network().rows[0].Curso,source.Curso);
+ f.el('course').onchange({target:{value:external.Curso}});assert.equal(f.network().options.initialState,null);
+ await f.upload();f.el('tab-network').onclick();assert.equal(f.network().options.initialState,null);
+});
+
+test('next and previous follow only the filtered roster in its displayed order',async()=>{
+ const f=fixture();await f.login('orientacion');await f.upload();f.el('tab-group').onclick();f.el('course').onchange({target:{value:'1.º ESO'}});f.el('group').onchange({target:{value:'A'}});
+ const button={dataset:{result:'bullying_multiple_peers'}};f.el('report-content').listeners.click({target:{closest:s=>s==='button[data-result]'?button:null}});
+ const list=f.el('report-content').innerHTML,ids=[...list.matchAll(/<tr data-student-id="([^"]+)"/g)].map(m=>m[1]);assert.ok(ids.length>1);
+ f.el('student:'+ids[0]).onclick();
+ const selected=()=>f.el('filters').innerHTML.match(/<select id="student">[\s\S]*?value="([^"]+)" selected/)?.[1];
+ assert.equal(selected(),ids[0]);f.el('next-student').onclick();assert.equal(selected(),ids[1]);f.el('previous-student').onclick();assert.equal(selected(),ids[0]);f.el('previous-student').onclick();assert.equal(selected(),ids.at(-1));
+ f.el('back-to-roster').onclick();assert.equal(f.el('report-content').innerHTML,list);
+});
+
+test('bullying class shortcut opens only its school with victim nominations as initial layer',async()=>{
+ const f=fixture();await f.login('orientacion');await f.upload();f.el('center').onchange({target:{value:'Centro 3884'}});
+ f.openBullyingClass(JSON.stringify(['Centro 3705','1.º ESO','A']));assert.equal(f.network(),undefined);
+ f.openBullyingClass(JSON.stringify(['Centro 3884','1.º ESO','A']));assert.equal(f.network().options.initialRelations,false);assert.equal(f.network().options.initialState,null);assert.ok(f.network().rows.every(r=>r.Campus==='Centro 3884'&&r.Curso==='1.º ESO'&&r.Grupo==='A'));
+ assert.equal(f.fetches.length,0);
+});
+
+
+test('history from an earlier file cannot navigate the replacement dataset',async()=>{
+ const f=fixture();await f.login('orientacion');await f.upload();const oldFile=f.historyState();
+ await f.upload();f.el('tab-roster').onclick();const current=f.el('report-content').innerHTML;
+ assert.notEqual(f.historyState().pbisDataVersion,oldFile.pbisDataVersion);
+ f.listeners.popstate({state:oldFile});assert.equal(f.el('report-content').innerHTML,current);
 });

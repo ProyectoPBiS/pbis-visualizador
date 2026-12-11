@@ -92,3 +92,73 @@ test('a known classroom link never substitutes for an unknown original school to
  const svg=A.drawing(n,A.geometry(n),state,s,A.visibleEdges(n,state,s));
  assert.match(svg,/Nominaciones como víctima: sin dato/);assert.doesNotMatch(svg,/Nominaciones como víctima: 1/);
 });
+
+// Small DOM surface for the real mount callbacks; browser journey tests cover
+// rendered controls and navigation. All people and accounts here are fictional.
+function mounted(options,run){
+ const original=global.document,elements=new Map(),listeners={};
+ const element=(dataset={})=>({dataset,style:{},checked:false,scrollLeft:0,scrollTop:0,listeners:{},attrs:{},
+  addEventListener(type,fn){this.listeners[type]=fn;},setAttribute(key,value){this.attrs[key]=value;},remove(){this.removed=true;},
+  hasAttribute(key){return Object.hasOwn(this.dataset,key.replace(/^data-/,'').replace(/-([a-z])/g,(_,s)=>s.toUpperCase()));},closest(){return this;}});
+ const get=selector=>{if(!elements.has(selector))elements.set(selector,element());return elements.get(selector);};
+ const modes=['relations','mediation'].map(arcoMode=>element({arcoMode})),layers=['flag','pos','neg','med','medNeg'].map(arcoLayer=>element({arcoLayer}));
+ const panel={querySelector:get,querySelectorAll:s=>s==='[data-arco-mode]'?modes:s==='[data-arco-layer]'?layers:[],contains:()=>true,addEventListener(type,fn){listeners[type]=fn;}};
+ global.document={activeElement:null,createElement:()=>({getContext:()=>null})};
+ try{
+  const rows=students(),snapshots=[],mount=A.mount(panel,rows.slice(0,2),rows,{...options,onStateChange:s=>snapshots.push(s)});
+  const click=dataset=>listeners.click({target:element(dataset)});
+  const change=(dataset,props)=>listeners.change({target:Object.assign(element(dataset),props)});
+  return run({mount,get,click,change,snapshots,layers,modes});
+ }finally{if(original===undefined)delete global.document;else global.document=original;}
+}
+test('network exploration survives remount with independent mode layers, selection, zoom and pan',()=>{
+ const snapshot=mounted({},({mount,get,click,change,snapshots})=>{
+  click({arcoLayer:'neg'});change({arcoOutside:''},{checked:true});change({arcoMutual:''},{checked:true});
+  click({arcoMode:'mediation'});click({arcoLayer:'medNeg'});click({arcoMode:'relations'});
+  change({arcoPicker:''},{value:'s:B'});click({arcoZoom:'in'});click({arcoZoom:'in'});
+  const scroll=get('.arco-scroll');scroll.scrollLeft=150;scroll.scrollTop=42;scroll.listeners.scroll();
+  const saved=mount.getState();assert.deepEqual(saved,snapshots.at(-1));
+  assert.deepEqual(saved,{mode:'relations',relations:['neg'],mediation:['med'],chosen:'s:B',outside:true,hidden:[],mutual:true,zoom:1.5,scrollLeft:150,scrollTop:42});
+  return saved;
+ });
+ mounted({initialState:JSON.parse(JSON.stringify(snapshot))},({mount,get,layers})=>{
+  assert.deepEqual(mount.getState(),snapshot);
+  assert.equal(get('[data-arco-outside]').checked,true);assert.equal(get('[data-arco-mutual]').checked,true);
+  assert.equal(layers.find(x=>x.dataset.arcoLayer==='neg').attrs['aria-pressed'],'true');
+  assert.equal(get('[data-arco-picker]').value,'s:B');
+ });
+});
+test('hidden authorized rooms round trip, while the reset button reports its new zoom',()=>{
+ const room=JSON.stringify(['Centro 1','2.º ESO','B']);
+ const snapshot=mounted({},({click,change,mount,snapshots})=>{
+  change({arcoOutside:''},{checked:true});click({arcoToken:'r:'+room});click({arcoRoomHide:''});click({arcoZoom:'in'});
+  assert.deepEqual(mount.getState().hidden,[room]);assert.equal(mount.getState().chosen,null);
+  click({arcoZoom:'fit'});assert.equal(snapshots.at(-1).zoom,1);return mount.getState();
+ });
+ mounted({initialState:snapshot},({mount,get})=>{assert.deepEqual(mount.getState(),snapshot);assert.match(get('[data-arco-restore]').innerHTML,/Mostrar 2.º ESO · B/);});
+});
+test('restoring network state cannot select outsiders or reveal other rooms to a tutor',()=>{
+ const room=JSON.stringify(['Centro 1','2.º ESO','B']);
+ for(const chosen of ['s:C','s:D','r:'+room,'r:unknown','a:outside'])mounted({restricted:true,initialState:{chosen,outside:true,hidden:[room],relations:['neg'],zoom:2}},({mount,get})=>{
+  assert.equal(mount.getState().chosen,null);assert.equal(mount.getState().outside,false);assert.deepEqual(mount.getState().hidden,[]);
+  assert.equal(get('[data-arco-outside-label]').removed,true);
+  assert.doesNotMatch(get('[data-arco-drawing]').innerHTML,/Cristina|Otra Persona|s:C|r:/);
+ });
+ mounted({initialState:{chosen:'s:C',hidden:['unknown'],relations:['other','flag','neg'],mode:'invalid',zoom:Infinity,scrollLeft:-20,scrollTop:NaN,mutual:true}},({mount})=>{
+  assert.deepEqual(mount.getState(),{mode:'relations',relations:['flag'],mediation:['med','medNeg'],chosen:null,outside:false,hidden:[],mutual:false,zoom:1,scrollLeft:0,scrollTop:0});
+ });
+});
+test('fresh network defaults remain bullying, with the explicit relationship shortcut preserved',()=>{
+ mounted({},({mount})=>assert.deepEqual(mount.getState().relations,['flag']));
+ mounted({initialRelations:true},({mount})=>assert.deepEqual(mount.getState().relations,['pos','neg']));
+ mounted({initialRelations:true,initialState:{relations:['neg']}},({mount})=>assert.deepEqual(mount.getState().relations,['neg']));
+});
+test('opening a pupil captures the latest pan and exported snapshots do not mutate the live selection',()=>{
+ let opened;
+ mounted({onStudent:row=>{opened=row.ID;}},({mount,get,click,snapshots})=>{
+  click({arcoToken:'s:B'});get('.arco-scroll').scrollLeft=80;
+  click({arcoPersonOpen:'B'});assert.equal(opened,'B');assert.equal(snapshots.at(-1).scrollLeft,80);
+  const saved=mount.getState();saved.relations.push('neg');saved.hidden.push('unknown');saved.chosen='s:C';
+  assert.deepEqual(mount.getState().relations,['flag']);assert.deepEqual(mount.getState().hidden,[]);assert.equal(mount.getState().chosen,'s:B');
+ });
+});

@@ -24,7 +24,7 @@ const excel={name:'red-ficticia.xlsx',mimeType:'application/vnd.openxmlformats-o
 const converted=W.convert(raw),data=C.validateAndJoin(converted.students,null,converted.groups),localIds=new Set(['U1','U2','U3','U4']);
 const checks={errors:[],externalRequests:[]};
 const browser=await chromium.launch({headless:true,executablePath:process.env.PBIS_BROWSER_PATH||(process.platform==='win32'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':undefined)});
-const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});page.setDefaultTimeout(20000);
+const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true,hasTouch:true});page.setDefaultTimeout(20000);
 page.on('pageerror',error=>checks.errors.push(error.message));
 await page.addInitScript(()=>{for(const name of ['localStorage','sessionStorage','indexedDB'])Object.defineProperty(window,name,{get(){throw Error('Persistent storage forbidden');}});});
 await page.route('**/*',route=>{if(route.request().url().startsWith('file:'))return route.continue();checks.externalRequests.push(route.request().url());return route.abort();});
@@ -45,6 +45,31 @@ try{
  for(const candidate of generated.accounts){const session=await P.open(bytes,candidate.username,candidate.password);if(session.data.students.some(s=>s.ID==='U1')){account=candidate;assert.deepEqual(session.data.students.map(s=>s.ID).sort(),[...localIds].sort());}}
  assert.ok(account);checks.administrationAndWord=true;
  await page.locator('.protected-dialog [data-close]').click();await page.locator('#coordinator-results').click();await page.locator('#file-data').setInputFiles(generated.project);await network();
+ assert.equal(await panel().locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'true','First network entry starts with victim nominations');
+ // Class comparisons open their own network, with both relationship layers.
+ const classTile=group=>page.locator('[data-comparison-class]').filter({hasText:'2.º ESO '+group});
+ const checkRelationshipEntry=async group=>{
+  assert.equal(await page.locator('#course').inputValue(),'2.º ESO');assert.equal(await page.locator('#group').inputValue(),group);
+  for(const kind of ['pos','neg'])assert.equal(await panel().locator(`[data-arco-layer="${kind}"]`).getAttribute('aria-pressed'),'true');
+  assert.equal(await panel().locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'false');
+  assert.equal(await panel().locator('[data-arco-outside]').isChecked(),false);
+ };
+ await page.locator('#tab-center').click();await classTile('B').click();await checkRelationshipEntry('B');
+ assert.deepEqual((await positions()).map(([id])=>id).sort(),['s:HIDDENB1','s:HIDDENB2']);
+ await page.locator('#tab-center').click();await classTile('A').focus();await page.keyboard.press('Enter');await checkRelationshipEntry('A');
+ assert.ok((await edges('pos')).length>0);assert.ok((await edges('neg')).length>0);
+ await panel().locator('[data-arco-picker]').selectOption('s:U2');await panel().locator('[data-arco-title] [data-arco-person-open]').click();
+ await page.locator('#back-to-roster').click();await checkRelationshipEntry('A');
+ await page.goBack();await page.locator('.student-reference-grid').waitFor();await page.goBack();await checkRelationshipEntry('A');
+ for(const width of [390,320]){
+  await page.setViewportSize({width,height:844});await page.locator('#tab-center').click();await classTile('A').tap();await checkRelationshipEntry('A');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Class comparison entry fits mobile');
+ }
+ await page.setViewportSize({width:1440,height:1000});await page.locator('#tab-group').click();await page.locator('#open-current-network').click();
+ await checkRelationshipEntry('A');
+ await page.locator('#tab-center').click();await classTile('A').click();await network();
+ await checkRelationshipEntry('A');await panel().locator('[data-arco-layer="flag"]').click();
+ checks.classComparisonNavigation=true;checks.classComparisonKeyboardHistoryAndMobile=true;
  assert.equal(await page.locator('#group').inputValue(),'A');assert.equal(await panel().locator('.arco-student').count(),4);
  const externalToken='r:'+JSON.stringify(['Centro 9900','2.º ESO','B']);
  assert.equal(await panel().locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'true');
@@ -99,7 +124,7 @@ try{
  assert.ok(await panel().locator('.arco-mentions li').count()>0);await page.screenshot({path:path.join(out,'coordinador-red.png'),fullPage:true});
  await panel().locator('[data-arco-title] [data-arco-person-open="U2"]').click();await page.locator('.student-reference-grid').waitFor();assert.equal(await page.locator('#student').inputValue(),'U2');await network();
  await panel().locator('[data-arco-picker]').selectOption('s:U2');await panel().locator('.arco-mentions [data-arco-person-open="U1"]').first().click();await page.locator('.student-reference-grid').waitFor();assert.equal(await page.locator('#student').inputValue(),'U1');await network();
- assert.equal(await panel().locator('[data-arco-outside]').isChecked(),false);await panel().locator('[data-arco-outside]').check();
+ assert.equal(await panel().locator('[data-arco-outside]').isChecked(),true,'Returning from a profile preserves the other-class toggle');
  await panel().locator('[data-arco-picker]').selectOption('s:U2');await panel().locator('.arco-mentions [data-arco-person-open="HIDDENB1"]').first().click();await page.locator('.student-reference-grid').waitFor();assert.equal(await page.locator('#student').inputValue(),'HIDDENB1');assert.equal(await page.locator('#group').inputValue(),'B');await network();await page.locator('#group').selectOption('A');
  checks.personButtonsAndAuthorizedExternalStudent=true;
  await panel().locator('[data-arco-mode="mediation"]').click();assert.deepEqual(await positions(),initial);assert.ok(await panel().locator('[data-arco-kind="med"]').count()>0);assert.ok(await panel().locator('[data-arco-kind="medNeg"]').count()>0);

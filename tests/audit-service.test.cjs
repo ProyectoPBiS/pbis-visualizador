@@ -77,3 +77,15 @@ test('old sheet headers migrate without deleting records, old clients remain acc
  c.registerProjectFromJson(JSON.stringify(m));c.receivePbisEvent_({token:config.token,event:e});
  assert.equal(sheets.get('Eventos').rows.length,2);assert.equal(sheets.get('Sesiones').rows[1][17],'orientacion');
 });
+
+test('filename-minimized client remains compatible with the existing receiver and session lifecycle',async()=>{
+ const create=require('../src/access-audit.js'),{context:c,sheets}=service(),config=connection();c.registerOrientationConnection(JSON.stringify(config));
+ const audit=create({...config,role:'orientador',maskedDni:'',fileName:'Alumno Privado - motivos.xlsx',centers:['Centro 4826'],crypto:globalThis.crypto,
+  fetch:async(url,init)=>({ok:true,json:async()=>c.receivePbisEvent_(JSON.parse(init.body))})});
+ await audit.enqueue('open');await audit.enqueue('activity');await audit.enqueue('close');
+ assert.equal(audit.pending(),0);assert.equal(audit.status().message,'Acceso registrado');
+ assert.equal(sheets.get('Eventos').rows.length,4);assert.ok(sheets.get('Eventos').rows.slice(1).every(row=>row[7]==='No enviado'));
+ assert.equal(sheets.get('Sesiones').rows[1][14],'Cierre confirmado');
+ for(const sheet of sheets.values())assert.doesNotMatch(JSON.stringify(sheet.rows),/Alumno Privado|motivos\.xlsx/);
+ audit.dispose();
+});

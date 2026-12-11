@@ -54,7 +54,11 @@ try{
   assert.equal(await page.locator('#tab-review').count(),0);
   await page.locator('#tab-network').click();
   const panel=page.locator('.arco-network');
-  assert.equal(await panel.locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await panel.locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),width===1360?'true':'false');
+  if(width!==1360){
+   for(const kind of ['pos','neg'])assert.equal(await panel.locator('[data-arco-layer="'+kind+'"]').getAttribute('aria-pressed'),'true','Returning to the same class preserves exploration');
+   await panel.locator('[data-arco-layer="flag"]').click();
+  }
   await panel.locator('[data-arco-layer="pos"]').click();await panel.locator('[data-arco-layer="neg"]').click();
   assert.equal(await panel.locator('[data-arco-layer="flag"]').getAttribute('aria-pressed'),'false');
   assert.equal(await panel.locator('[data-arco-ring="flag"],[data-arco-kind="flag"]').count(),0);

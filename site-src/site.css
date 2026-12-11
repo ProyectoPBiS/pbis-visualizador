@@ -263,7 +263,7 @@ footer{background:var(--espresso);color:var(--crema);padding:64px 0 34px}
 .skip-link{position:fixed;top:8px;left:8px;z-index:200;background:white;padding:12px;transform:translateY(-180%)}.skip-link:focus{transform:none}
 .contact-ack{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.5;margin:20px 0}.contact-ack input{width:18px;height:18px;flex:none;accent-color:var(--coral-deep);margin:2px 0 0}.inline-link{background:none;border:0;text-decoration:underline;color:inherit;font:inherit;padding:0;cursor:pointer}
 #contact-status{font-size:14px;margin:16px 0 0}#contact-status:empty{display:none}
-#contact-status[data-state="success"]{color:#a7332d;background:#fff0ed;border:1px solid #e8b3aa;border-left:4px solid #c65043;border-radius:12px;padding:16px 18px;font-size:16px;font-weight:600;line-height:1.5}
+#contact-status[data-state="success"]{color:#173c30;background:#e0f2e8;border:1px solid #94c9b0;border-left:4px solid #187552;border-radius:12px;padding:16px 18px;font-size:16px;font-weight:600;line-height:1.5}
 .cont-form [disabled]{opacity:.65;cursor:wait}
 .cont-form input,.cont-form textarea,#contact-status{scroll-margin-block:100px}
 .legal-dialog{overscroll-behavior:contain}

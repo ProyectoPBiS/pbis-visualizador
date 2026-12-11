@@ -59,6 +59,28 @@ test('custom orientation password survives renewal and never appears in the Word
  assert.equal((await P.open(built.text,accounts[1].username,accounts[1].password)).data.students.length,3);
  await assert.rejects(P.open(next.text,accounts[1].username,accounts[1].password),/incorrectos/);
 });
+
+test('file pairs have a common stable code, distinct for independent generations of the same Excel',async()=>{
+ const data=F.data(),center='Centro 4826',rows=A.plan(data,center),accounts=A.accounts(rows,false,{orientationPassword:'FixtureOnly42'});
+ const first=await P.build({data,center,accounts}),secondAccounts=A.accounts(rows,false,{orientationPassword:'FixtureOnly42'}),second=await P.build({data,center,accounts:secondAccounts});
+ const firstPack=A.bundle(first,center,accounts),again=A.bundle(first,center,accounts),secondPack=A.bundle(second,center,secondAccounts);
+ assert.deepEqual(again,firstPack,'Downloading an already prepared pair preserves both names and contents');
+ assert.notEqual(firstPack.files[0].name,secondPack.files[0].name,'A new generation must not look like the previous pair');
+ for(const [built,pack] of [[first,firstPack],[second,secondPack]]){
+  const code=built.projectId.replace(/-/g,'').slice(0,12).toUpperCase().replace(/^(.{6})/,'$1-');
+  assert.equal(pack.files[0].name,'PBIS_CENTRO4826_'+code+'_v1.pbis');
+  assert.equal(pack.files[1].name,'PBIS_CENTRO4826_'+code+'_v1_ACCESOS.docx');
+  const document=unzip(pack.files[1].bytes).get('word/document.xml').toString();
+  assert.ok(document.includes('Centro 4826 · Versión 1 · '+code));
+  assert.equal(pack.files[0].text,built.text,'The file-pair label must not modify encrypted contents');
+  assert.doesNotMatch(document,/FixtureOnly42|orientacion/);
+ }
+ const opened=await P.open(firstPack.files[0].text,'orientacion','FixtureOnly42'),renewedAccounts=A.accounts(rows,false,{previous:opened.admin});
+ const renewed=await P.build({data,center,accounts:renewedAccounts,previous:opened.admin}),renewedPack=A.bundle(renewed,center,renewedAccounts);
+ assert.equal(renewed.projectId,first.projectId);assert.equal(renewedPack.files[0].name,firstPack.files[0].name.replace('_v1.pbis','_v2.pbis'));
+ assert.equal((await P.open(firstPack.files[0].text,accounts[1].username,accounts[1].password)).data.students.length,3,'Earlier files still open with their original credentials');
+ await assert.rejects(P.open(secondPack.files[0].text,accounts[1].username,accounts[1].password),/incorrectos/);
+});
 test('Word escapes imported classroom text and preserves all rows in large projects',()=>{
  const accounts=[{username:'orientacion',password:'SECRETO'},{username:'1ESOA',password:'Toro05Leon',allowed:[JSON.stringify(['X','Curso & <Nombre>','A'])],canExportPdf:true}];
  const xml=unzip(A.credentialsDocx({center:'Centro <Prueba> & Córdoba',revision:1,accounts})).get('word/document.xml').toString();

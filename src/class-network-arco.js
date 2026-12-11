@@ -198,18 +198,44 @@
     const anonymous=anonymousCount&&outside?`<g class="arco-external${state.chosen==='a:outside'?' is-selected':''}" data-arco-token="a:outside" role="button" tabindex="0" aria-pressed="${state.chosen==='a:outside'}" aria-label="Fuera del aula · ${anonymousCount} menciones" transform="translate(${outside.x} ${outside.y})">${rect(outside,5,'class="arco-focus"')}${rect(outside,0,'fill="#f6f0e9" stroke="#bca99d"')}<text text-anchor="middle" y="-3" class="arco-room-name">Fuera del aula</text><text text-anchor="middle" y="13" class="arco-room-count">${anonymousCount} ${anonymousCount===1?'mención':'menciones'}</text></g>`:'';
     return `<svg class="arco-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" role="group" aria-label="Red del aula con nombres abreviados"><defs>${definitions}</defs><rect class="arco-field" x="${layout.field.x}" y="${layout.field.y}" width="${layout.field.width}" height="${layout.field.height}" rx="20"/><g class="arco-edges" aria-hidden="true">${lines}</g>${rooms}${anonymous}${nodes}</svg>`;
   }
-  function mount(panel,rows,contextRows,{restricted=false,onStudent=()=>{},onRoom=()=>{}}={}){
+  function restoreView(network,saved,initialRelations){
+    saved=saved&&typeof saved==='object'?saved:{};
+    const list=value=>Array.isArray(value)?value:[];
+    const relations=list(saved.relations).filter(k=>['flag','pos','neg'].includes(k));
+    const mediation=Array.isArray(saved.mediation)?saved.mediation.filter(k=>['med','medNeg'].includes(k)):['med','medNeg'];
+    const external=new Set(network.external.map(r=>r.id));
+    const mode=saved.mode==='mediation'?'mediation':'relations';
+    const layers=new Set(relations.includes('flag')?['flag']:relations.length?relations:initialRelations?['pos','neg']:['flag']);
+    const outside=!network.restricted&&saved.outside===true;
+    const hidden=new Set(network.restricted?[]:list(saved.hidden).filter(id=>external.has(id)));
+    const chosen=typeof saved.chosen==='string'&&(
+      saved.chosen.startsWith('s:')&&network.localIds.has(saved.chosen.slice(2))||
+      saved.chosen.startsWith('r:')&&outside&&external.has(saved.chosen.slice(2))&&!hidden.has(saved.chosen.slice(2))||
+      saved.chosen==='a:outside'&&network.anonymous.length
+    )?saved.chosen:null;
+    return {mode,relations:layers,mediation:new Set(mediation),chosen,outside,hidden,
+      mutual:saved.mutual===true&&!layers.has('flag'),
+      zoom:finite(saved.zoom)?Math.max(.5,Math.min(6,saved.zoom)):1,
+      scrollLeft:finite(saved.scrollLeft)?Math.max(0,saved.scrollLeft):0,
+      scrollTop:finite(saved.scrollTop)?Math.max(0,saved.scrollTop):0};
+  }
+  function mount(panel,rows,contextRows,{restricted=false,initialRelations=false,initialState=null,onStateChange=()=>{},onStudent=()=>{},onRoom=()=>{}}={}){
     if(!panel)return;
     const network=model(rows,contextRows,{restricted}),layout=geometry(network);
     if(!network.students.length){panel.innerHTML='<p>No hay estudiantes en esta aula.</p>';return;}
     const $=selector=>panel.querySelector(selector);
-    const modes={relations:new Set(['flag']),mediation:new Set(['med','medNeg'])};
-    const state={mode:'relations',layers:modes.relations,chosen:null,outside:false,hidden:new Set(),mutual:false};
+    const restored=restoreView(network,initialState,initialRelations);
+    const modes={relations:restored.relations,mediation:restored.mediation};
+    const state={mode:restored.mode,layers:modes[restored.mode],chosen:restored.chosen,outside:restored.outside,hidden:restored.hidden,mutual:restored.mutual};
     const picker=$('[data-arco-picker]');
     picker.innerHTML='<option value="">Toda el aula</option>'+network.students.map(p=>`<option value="${E(token('s',p.id))}">${E(p.label)}</option>`).join('');
     if(restricted)$('[data-arco-outside-label]').remove();
     else $('[data-arco-outside-label]').hidden=network.external.length===0;
-    let zoom=1;
+    let zoom=restored.zoom;
+    const scroll=$('.arco-scroll');
+    const getState=()=>({mode:state.mode,relations:[...modes.relations],mediation:[...modes.mediation],chosen:state.chosen,
+      outside:state.outside,hidden:[...state.hidden],mutual:state.mutual,zoom,scrollLeft:scroll.scrollLeft,scrollTop:scroll.scrollTop});
+    const publish=()=>onStateChange(getState());
     const setSize=()=>{$('[data-arco-drawing]').style.width=`min(${zoom*100}%, calc((70dvh - 2px) * ${layout.width/layout.height*zoom}))`;};
     setSize();
     function renderDetail(scoped,visible){
@@ -251,7 +277,7 @@
       const summary=local?studentSummary:anonymous?'<p>Menciones agrupadas sin identificar a quienes las hacen.</p>':`<div class="arco-room-actions"><button type="button" class="quiet" data-arco-room-hide>Ocultar esta aula</button><button type="button" class="quiet" data-arco-room-open>Abrir esta aula →</button></div>`;
       detail.innerHTML=summary+(matches.length?`<h5 class="arco-connections-title">Quién nombra a quién</h5><ul class="arco-mentions" tabindex="0" aria-label="Quién nombra a quién">${mentions}</ul>`:'<p>No hay flechas disponibles para esta selección y estos filtros.</p>');
     }
-    function render(){
+    function render(notify=true){
       const scoped=scope(network,state),visible=visibleEdges(network,state,scoped),med=state.mode==='mediation';
       if((state.chosen?.startsWith('r:')||state.chosen==='a:outside')&&!visible.some(e=>sourceEndpoint(network,e)===state.chosen))state.chosen=null;
       const focusToken=document.activeElement?.dataset.arcoToken;
@@ -263,6 +289,8 @@
         button.disabled=k!=='flag'&&!network.available[kindField(k)]&&!network.anonymous.some(e=>e.kind===k);button.setAttribute('aria-pressed',String(state.layers.has(k)));
       }
       $('[data-arco-mutual-label]').hidden=med||state.layers.has('flag');
+      $('[data-arco-mutual]').checked=state.mutual;
+      if(!restricted)$('[data-arco-outside]').checked=state.outside;
       const mentionCount=visible.reduce((n,e)=>n+(e.count||1),0);
       $('[data-arco-summary]').textContent=`${network.students.length} estudiantes · ${mentionCount} ${mentionCount===1?'mención visible':'menciones visibles'}`;
       const missing=med?!network.preserved.mediation:!network.preserved.bullying;
@@ -272,6 +300,7 @@
       $('[data-arco-hidden]').hidden=!state.hidden.size;
       $('[data-arco-restore]').innerHTML=network.external.filter(r=>state.hidden.has(r.id)).map(r=>`<button type="button" class="quiet" data-arco-restore-room="${E(r.id)}">Mostrar ${E(r.label)}</button>`).join('');
       renderDetail(scoped,visible);
+      if(notify)publish();
     }
     const choose=id=>{state.chosen=state.chosen===id?null:id;render();};
     panel.addEventListener('click',event=>{
@@ -289,9 +318,9 @@
       else if(el.hasAttribute('data-arco-clear'))state.chosen=null;
       else if(el.hasAttribute('data-arco-room-hide')&&state.chosen?.startsWith('r:')){state.hidden.add(state.chosen.slice(2));state.chosen=null;}
       else if(el.hasAttribute('data-arco-restore-room'))state.hidden.delete(el.dataset.arcoRestoreRoom);
-      else if(el.hasAttribute('data-arco-person-open')){const p=network.people.get(el.dataset.arcoPersonOpen);if(p&&(!restricted||network.localIds.has(p.id)))onStudent(p.row);return;}
-      else if(el.hasAttribute('data-arco-room-open')){const r=network.rooms.get(state.chosen?.slice(2));if(!restricted&&r&&network.external.some(x=>x.id===r.id))onRoom(r.row);return;}
-      else if(el.hasAttribute('data-arco-zoom')){const action=el.dataset.arcoZoom;zoom=action==='fit'?1:action==='in'?Math.min(6,zoom+.25):Math.max(.5,zoom-.25);setSize();return;}
+      else if(el.hasAttribute('data-arco-person-open')){const p=network.people.get(el.dataset.arcoPersonOpen);if(p&&(!restricted||network.localIds.has(p.id))){publish();onStudent(p.row);}return;}
+      else if(el.hasAttribute('data-arco-room-open')){const r=network.rooms.get(state.chosen?.slice(2));if(!restricted&&r&&network.external.some(x=>x.id===r.id)){publish();onRoom(r.row);}return;}
+      else if(el.hasAttribute('data-arco-zoom')){const action=el.dataset.arcoZoom;zoom=action==='fit'?1:action==='in'?Math.min(6,zoom+.25):Math.max(.5,zoom-.25);setSize();publish();return;}
       else return;
       render();
     });
@@ -304,7 +333,11 @@
       else return;
       render();
     });
-    render();
+    scroll.addEventListener('scroll',publish,{passive:true});
+    render(false);
+    scroll.scrollLeft=restored.scrollLeft;scroll.scrollTop=restored.scrollTop;
+    publish();
+    return Object.freeze({getState});
   }
   return Object.freeze({model,scope,geometry,view,mount,drawing,visibleEdges,label});
 });

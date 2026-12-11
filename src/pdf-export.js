@@ -99,7 +99,7 @@
       const schoolMetric=field=>hasSchoolReference?mean(schoolRespondents.map(s=>s[field])):null;
       const alone=respondents.filter(s=>known(s.felicidad_soledad)),schoolAlone=schoolRespondents.filter(s=>known(s.felicidad_soledad));
       const lonely=alone.filter(s=>s.felicidad_soledad>=3).length;
-      report.context=[rows.filter(s=>s.respondio==='Sí').length+' de '+rows.length+' han respondido al cuestionario'];
+      report.context=[rows.filter(s=>s.respondio==='Sí').length+' de '+rows.length+' han completado el cuestionario'];
       section(view==='center'?'Resumen del colegio':'Resumen de la clase',[
         {...card('Bienestar',scale(mean(respondents.map(s=>s.felicidad))),hasSchoolReference?'Media del colegio: '+scale(schoolMetric('felicidad')):''),metric:'wellbeing'},
         {...card('Se sienten solos siempre o casi siempre',alone.length?ratio(lonely,alone.length):'Sin dato',hasSchoolReference&&schoolAlone.length?'Media del colegio: '+number(100*schoolAlone.filter(s=>s.felicidad_soledad>=3).length/schoolAlone.length)+' %':''),metric:'alone',percent:alone.length?100*lonely/alone.length:null},
@@ -271,8 +271,16 @@
     }
     function schoolPages(r){
       const data=r.schoolCharts,green='#94c9b0',yellow='#eed387',red='#e8a49e';let y=0,title='';
-      function page(label){nextPage();title=label;y=31;y=paragraph(label,15,y,w,15,true)+2;y=paragraph(r.title,15,y,w,8,false,colors.muted)+8;}
-      function space(height){if(y+height>bottom)page(title+' (continuación)');}
+      function page(label,continuation=false){nextPage();title=label;y=31;y=paragraph(label+(continuation?' (continuación)':''),15,y,w,15,true)+2;y=paragraph(r.title,15,y,w,8,false,colors.muted)+8;}
+      function space(height){if(y+height>bottom)page(title,true);}
+      const rowHeight=label=>Math.max(14,lines(label,43,8).length*4+5);
+      // Short charts share a page. Keep their heading with the chart; long lists
+      // still use the existing row-by-row continuation rather than shrinking text.
+      function section(label,bodyHeight=40){
+        const headingHeight=lines(label,w,15,true).length*15*.452+10;
+        if(!y||y+headingHeight+Math.min(bodyHeight,bottom-62)>bottom){page(label);return;}
+        title=label;y+=8;y=paragraph(label,15,y,w,15,true)+2;
+      }
       function legend(){font(8);[[green,'Ninguna'],[yellow,'Una'],[red,'Dos o más']].forEach(([color,label],i)=>{doc.setFillColor(color);doc.rect(15+i*48,y-3,3,3,'F');doc.text(label,20+i*48,y);});y+=9;}
       function stack(label,percent,value,available=true){
         const ls=lines(label,43,8),height=Math.max(14,ls.length*4+5);space(height);
@@ -289,26 +297,29 @@
         font(8,true);doc.text(known(value)?number(value)+suffix:'Sin datos',195,y+4,{align:'right'});y+=height;rule(15,y-3,w);
       }
       const facts=['feeling','enjoyment','alone'].filter(key=>data.overview[key].denominator>0);
-      if(facts.length||data.cognitive.some(d=>d.n>0)||data.distributionAvailable)page('Resultados del colegio');
+      if(facts.length||data.cognitive.some(d=>d.n>0)||data.distributionAvailable)section('Resultados del colegio');
       for(const [key,label] of [['feeling','Se sienten bien casi siempre o siempre'],['enjoyment','Disfrutan con amigos casi siempre o siempre'],['alone','Se sienten solos siempre o casi siempre']]){
         const d=data.overview[key];if(!d.denominator)continue;space(22);y=paragraph(label,15,y,150,9,true)+5;y=paragraph(d.denominator?d.count+' de '+d.denominator+' alumnos':'Sin datos',15,y,w,9)+7;
       }
       if(data.cognitive.some(d=>d.n>0)){
+      space(30);
       y=paragraph('Test cognitivo · Aciertos por pregunta',15,y,w,11,true)+6;
       for(const d of data.cognitive.filter(d=>d.n>0))bar(d.label,d.percent,100,'#f3b5a0',' %');
       }
       if(data.distributionAvailable){
+      space(32);
       y+=5;y=paragraph('Distribución de nominaciones de bullying',15,y,w,11,true)+6;
       if(!data.distributionAvailable)y=paragraph('Sin datos de nominaciones disponibles.',15,y,w,9)+7;
       for(const d of data.distributionAvailable?data.distribution:[]){space(20);y=paragraph(d.label+' · '+d.count+' alumnos',15,y,w,9,true)+1;y=paragraph(d.description,15,y,w,8,false,colors.muted)+5;}
       }
       if(data.relations.some(d=>d.respondents>0)){
-      page('% de Buenas y Malas relaciones');
+      const relationHeight=data.relations.reduce((sum,d)=>sum+rowHeight(d.label),0);
+      section('% de Buenas y Malas relaciones',relationHeight+32);
       y=paragraph('Relaciones entre alumnos de la misma clase',15,y,w,9,false,colors.muted)+7;
       for(const d of data.relations.slice().sort((a,b)=>(b.good+b.bad?b.good/(b.good+b.bad):-1)-(a.good+a.bad?a.good/(a.good+a.bad):-1))){const total=d.good+d.bad;stack(d.label,[total?100*d.good/total:0,0,total?100*d.bad/total:0],total?number(100*d.good/total)+' %':d.respondents?'0 relaciones':'Sin datos',d.respondents>0);}
       space(12);y=paragraph('Verde: buenas relaciones. Coral: malas relaciones. A la derecha, porcentaje de buenas relaciones.',15,y+3,w,8,false,colors.muted)+5;
       for(const [key,label,color] of [['good','Relaciones positivas nombradas por alumno',green],['bad','Relaciones negativas nombradas por alumno',red]]){
-        page(label);y=paragraph('Dentro de su clase · Entre quienes respondieron sobre relaciones',15,y,w,8,false,colors.muted)+7;
+        section(label,relationHeight+45);y=paragraph('Dentro de su clase · Entre quienes respondieron sobre relaciones',15,y,w,8,false,colors.muted)+7;
         const ordered=data.relations.map(d=>({...d,value:d.respondents?d[key]/d.respondents:null})).sort((a,b)=>(b.value??-1)-(a.value??-1));const max=Math.max(1,...ordered.map(d=>d.value??0));
         const base=data.relations.reduce((sum,d)=>sum+d.respondents,0),reference=base?data.relations.reduce((sum,d)=>sum+d[key],0)/base:null;
         y=paragraph('Línea vertical · Media del colegio: '+number(reference),15,y,w,8,false,colors.muted)+7;
@@ -317,14 +328,14 @@
       }
       }
       if(data.bullying.some(d=>d.available)){
-      page('Bullying por clases');y=paragraph('Ordenado por: Nº de nominaciones (Una + Dos o más)',15,y,w,8,false,colors.muted)+7;legend();
+      section('Bullying por clases',data.bullying.reduce((sum,d)=>sum+rowHeight(d.label),0)+42);y=paragraph('Ordenado por: Nº de nominaciones (Una + Dos o más)',15,y,w,8,false,colors.muted)+7;legend();
       for(const d of data.bullying)stack(d.label,d.percent,d.n,d.available);
       space(18);y=paragraph('Nominaciones registradas, incluida la propia. La cifra a la derecha es el alumnado de la clase.',15,y+3,w,8,false,colors.muted)+6;
       for(const alert of data.alerts){space(25);y=paragraph('Una misma respuesta puede influir en muchos resultados. '+alert.label+' ('+alert.classLabel+') ha señalado a '+alert.count+' compañeros como víctimas de bullying.',15,y,w,8,false,colors.muted)+5;}
       }
       for(const [key,label,max,suffix] of [['wellbeing','Bienestar por clases',10,' / 10'],['crt','Test cognitivo por clases',3,' / 3']]){
         if(!data.classes.some(d=>known(d[key])))continue;
-        page(label);
+        section(label,data.classes.reduce((sum,d)=>sum+rowHeight(d.label),0)+12);
         const reference=data.overview[key==='wellbeing'?'wellbeing':'crt'].value;
         y=paragraph('Línea vertical · Media del colegio: '+number(reference)+suffix,15,y,w,8,false,colors.muted)+7;
         for(const d of data.classes.slice().sort((a,b)=>(b[key]??-1)-(a[key]??-1))){
@@ -337,7 +348,7 @@
         }
       }
       for(const group of data.integrations){
-        page({neae:'Integración del alumnado NEAE',newcomer:'Integración del alumnado nuevo',migrant:'Integración por origen migrante'}[group.group]);
+        section({neae:'Integración del alumnado NEAE',newcomer:'Integración del alumnado nuevo',migrant:'Integración por origen migrante'}[group.group],group.metrics[0]?.key==='bullying'?80:65);
         for(const metric of group.metrics){
           space(metric.key==='bullying'?80:65);y=paragraph(metric.metric.title,15,y,w,10,true)+5;
           if(metric.key==='bullying')legend();

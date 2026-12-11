@@ -23,19 +23,20 @@ try{
  for(const width of [390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.locator('#audit-connection-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));}
  await page.setViewportSize({width:1360,height:950});await page.locator('#audit-connection-close').click();assert.equal(events.length,0);
  await openExcel();await page.locator('.protected-audit-status').filter({hasText:'Acceso registrado'}).waitFor();
- const first=events[0].event;assert.equal(first.type,'open');assert.equal(first.fileName,'ejemplo.xlsx');assert.deepEqual(first.centers,(await page.locator('#center option').allTextContents()).sort());
+ const first=events[0].event;assert.equal(first.type,'open');assert.equal(first.fileName,'No enviado');assert.deepEqual(first.centers,(await page.locator('#center option').allTextContents()).sort());
  await page.screenshot({path:path.join(out,'orientacion-con-registro.png'),fullPage:true});
  await page.locator('#change-files').evaluate(button=>button.click());await page.locator('#show-reports').click();assert.equal(events.length,1,'Same consultation does not duplicate open');
  await page.locator('#change-files').evaluate(button=>button.click());await openExcel('segunda-consulta.xlsx');await page.locator('.protected-audit-status').filter({hasText:'Acceso registrado'}).waitFor();
  assert.equal(events.filter(e=>e.event.type==='close'&&e.event.sessionId===first.sessionId).length,1);
- const second=events.find(e=>e.event.type==='open'&&e.event.fileName==='segunda-consulta.xlsx').event;assert.notEqual(second.sessionId,first.sessionId);
+ const second=events.find(e=>e.event.type==='open'&&e.event.sessionId!==first.sessionId).event;assert.notEqual(second.sessionId,first.sessionId);
  await page.locator('#logout').click();await page.locator('#choose-coordinator').waitFor();assert.ok(events.some(e=>e.event.type==='close'&&e.event.sessionId===second.sessionId));
  // Nothing persists: a later login must reconnect; invalid Excel never creates open.
  await page.locator('#choose-coordinator').click();await page.locator('#username').fill('orientacion');await page.locator('#password').fill('FRJ508');await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();const baseline=events.length;
  await openExcel();assert.equal(events.length,baseline);await page.locator('.protected-audit-status').filter({hasText:'sin activar'}).waitFor();
  fail=true;await connect(connection);await page.locator('#audit-connection-close').click();await page.locator('.protected-audit-status').filter({hasText:'pendiente de registrar'}).waitFor();
  const failed=events.at(-1).event;fail=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));await page.locator('.protected-audit-status').filter({hasText:'Acceso registrado'}).waitFor();assert.equal(events.at(-1).event.eventId,failed.eventId);
- await page.locator('#change-files').evaluate(button=>button.click());await page.locator('#file-data').setInputFiles({name:'mal.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('invalid workbook')});await page.locator('#show-reports:not([disabled])').waitFor();await page.locator('#show-reports').click();await page.locator('#import-error').filter({hasText:/./}).waitFor();assert.ok(!events.some(e=>e.event.fileName==='mal.xlsx'));
+ const opensBeforeInvalid=events.filter(e=>e.event.type==='open').length;
+ await page.locator('#change-files').evaluate(button=>button.click());await page.locator('#file-data').setInputFiles({name:'mal.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('invalid workbook')});await page.locator('#show-reports:not([disabled])').waitFor();await page.locator('#show-reports').click();await page.locator('#import-error').filter({hasText:/./}).waitFor();assert.equal(events.filter(e=>e.event.type==='open').length,opensBeforeInvalid);
  await page.locator('#logout').click();await page.locator('#choose-coordinator').waitFor();
 
  // Exercise the owner dialog with a simulated google.script.run, never Google.
@@ -49,7 +50,8 @@ try{
  assert.equal(errors.length,0,errors.join('\n'));assert.equal(external.length,0,external.join('\n'));
  assert.ok(events.every(b=>Object.keys(b).sort().join(',')==='event,token'));
  assert.ok(events.every(b=>Object.keys(b.event).sort().join(',')===['schema','projectId','revision','userCode','sessionId','fileName','eventId','type','clientTime','centers'].sort().join(',')));
- assert.doesNotMatch(JSON.stringify(events),/FRJ508|NEVER_STORE_PASSWORD|password|Nombre|Apellidos|bullying/);
+ assert.doesNotMatch(JSON.stringify(events),/FRJ508|NEVER_STORE_PASSWORD|password|Nombre|Apellidos|bullying|ejemplo\.xlsx|segunda-consulta\.xlsx|mal\.xlsx/);
+ assert.ok(events.every(b=>b.event.fileName==='No enviado'));
  // Store evidence without the connection token, even in the test report.
  await fs.writeFile(path.join(out,'resultado.json'),JSON.stringify({events:events.map(x=>x.event),errors,external},null,2));console.log(JSON.stringify({ok:true,requests:events.length,uniqueEvents:new Set(events.map(x=>x.event.eventId)).size,centers:first.centers,noPersistentStorage:true,noPasswords:true}));
 }finally{await browser.close();}

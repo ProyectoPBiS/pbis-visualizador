@@ -32,7 +32,12 @@
   for(const row of rows){const username=P.normalizeUser(row.username);if(seen.has(username)||username==='orientacion')throw Error('Hay nombres de cuenta repetidos.');seen.add(username);result.push({username,password:password(),accountType:'classroom',allowed:[...row.allowed],canExportPdf});}
   return result;
  }
- function credentialsDocx({center,revision,accounts}){
+ // Public file-pair label only: the encrypted project's identifier is unchanged.
+ function pairingCode(projectId){
+  const value=String(projectId??'').replace(/-/g,'');
+  return /^[a-f0-9]{32}$/i.test(value)?value.slice(0,6).toUpperCase()+'-'+value.slice(6,12).toUpperCase():'';
+ }
+ function credentialsDocx({center,revision,projectId,accounts}){
   const xml=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
   const run=(text,props='')=>`<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
   const para=(text,style='Normal')=>`<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr>${run(text)}</w:p>`;
@@ -42,7 +47,8 @@
   const teachers=accounts.filter(a=>a.username!=='orientacion'&&a.role!=='orientador');
   const table=`<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="DED6CC"/><w:bottom w:val="single" w:sz="4" w:color="DED6CC"/><w:insideH w:val="single" w:sz="4" w:color="DED6CC"/></w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${row(['Aula','Usuario','Contraseña','Descargar PDF'],true)}${teachers.map(a=>row([a.allowed.map(k=>{const c=JSON.parse(k);return c[1]+' · Aula '+c[2];}).join(' / '),a.username,a.password,a.canExportPdf?'Sí':'No'])).join('')}</w:tbl>`;
   const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const body=para('Accesos de PBiS','Title')+para(center+' · Versión '+revision,'Subtitle')+para('Entrega a cada docente el acceso de su aula. Guarda este documento separado del archivo .pbis.')+para('Para entrar, abre PBiS, introduce tu usuario y contraseña y carga el archivo .pbis de esta versión. Respeta las mayúsculas y minúsculas de la contraseña.')+table+para('Al generar otra versión se renuevan las contraseñas de las aulas. Las copias anteriores conservan sus propios accesos.','Note');
+  const code=pairingCode(projectId);
+  const body=para('Accesos de PBiS','Title')+para(center+' · Versión '+revision+(code?' · '+code:''),'Subtitle')+para('Entrega a cada docente el acceso de su aula. Guarda este documento separado del archivo .pbis.')+para('Para entrar, abre PBiS, introduce tu usuario y contraseña y carga el archivo .pbis de esta versión. Respeta las mayúsculas y minúsculas de la contraseña.')+table+para('Al generar otra versión se renuevan las contraseñas de las aulas. Las copias anteriores conservan sus propios accesos.','Note');
   return zip([
    {name:'[Content_Types].xml',text:header+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
    {name:'_rels/.rels',text:header+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
@@ -67,7 +73,7 @@
   const result=new Uint8Array(offset+size+22);let cursor=0;for(const part of [...chunks,...central,end.bytes]){result.set(part,cursor);cursor+=part.length;}return result;
  }
  function bundle(result,center,accounts){
-  const base='PBIS_'+(compact(center).slice(0,50)||'CENTRO')+'_v'+result.revision;
+  const code=pairingCode(result.projectId),base='PBIS_'+(compact(center).slice(0,50)||'CENTRO')+(code?'_'+code:'')+'_v'+result.revision;
   const files=[{name:base+'.pbis',text:result.text},{name:base+'_ACCESOS.docx',bytes:credentialsDocx({...result,center,accounts})}];
   return {name:base+'.zip',bytes:zip(files),files};
  }
