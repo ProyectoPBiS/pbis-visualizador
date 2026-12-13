@@ -12,7 +12,7 @@ const center='Centro 3705',plan=A.plan(data,center);
 // Every educational stage and both A/B; two C classrooms complete the twenty.
 const selected=plan.filter(c=>c.group==='A'||c.group==='B').concat(plan.filter(c=>c.group==='C').slice(0,2));
 assert.equal(selected.length,20);
-const accounts=A.accounts(selected,true,{orientationPassword:'FRJ508'});
+const accounts=A.accounts(selected,true,{orientationPassword:P.password()});
 const built=await P.build({data,center,accounts});
 const orientation=await P.open(built.text,accounts[0].username,accounts[0].password);
 assert.equal(orientation.data.students.length,data.students.filter(r=>r.Centro===center).length);

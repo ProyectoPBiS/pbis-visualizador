@@ -11,8 +11,8 @@ export function feedbackConfig(value = '') {
     if (provider === 'formspree' && (url.port || !/^\/f\/[a-z0-9]+$/.test(url.pathname))) {
       throw Error('Formspree requiere https://formspree.io/f/ seguido del código del formulario.');
     }
-    return {endpoint:url.href, provider, recipient:'pbis_usuario@outlook.es', version:'0.13.0'};
+    return {endpoint:url.href, provider, recipient:'soportepbis@gmail.com', version:'0.14.0'};
   }
-  return {endpoint:'', recipient:'pbis_usuario@outlook.es', version:'0.13.0'};
+  return {endpoint:'', recipient:'soportepbis@gmail.com', version:'0.14.0'};
 }
 export const connectPolicy = config => config.endpoint || "'none'";

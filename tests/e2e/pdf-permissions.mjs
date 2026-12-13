@@ -28,7 +28,7 @@ try{
  await page.locator('#admin-pdf-all').uncheck();assert.equal(await page.locator('#admin-recovery').isVisible(),false);
  for(const width of [390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.locator('.protected-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));await page.locator('#admin-pdf-all').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,'permiso-movil-'+width+'.png')});}
  await page.locator('.protected-dialog [data-close]').click();await logout();
- await login(nextTeacher.username,nextTeacher.password,second.project);await checkViews(true);await page.locator('#export-pdf').click();assert.equal(await page.locator('#pdf-dni').count(),1);await page.locator('#pdf-dni').fill('12345678Z');
+ await login(nextTeacher.username,nextTeacher.password,second.project);await checkViews(true);await page.locator('#export-pdf').click();assert.equal(await page.locator('#pdf-secret').count(),1);await page.locator('#pdf-saved').check();
  assert.match(await page.locator('.pdf-identity').innerText(),/1ESOA/);const pdfWait=page.waitForEvent('download');await page.locator('#pdf-terms').check();await page.locator('#pdf-confirm').click();await (await pdfWait).saveAs(path.join(out,'docente-autorizado.pdf'));await page.locator('#pdf-cancel').click();await logout();
  await login('orientacion',second.orientation.password,second.project);await checkViews(true,true);assert.equal(await page.locator('.protected-watermark').count(),0);await logout();
  assert.equal((await P.open(await fs.readFile(second.project),'orientacion',first.orientation.password)).grant.role,'orientador'); assert.equal(errors.length,0,errors.join('\n'));assert.equal(external.length,0,external.join('\n'));

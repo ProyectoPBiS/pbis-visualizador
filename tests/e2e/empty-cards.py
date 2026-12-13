@@ -35,9 +35,11 @@ with sync_playwright() as p:
     page=context.new_page();errors=[];pdfs=[]
     page.on('pageerror',lambda error:errors.append(str(error)))
     page.goto(args.url+'/PBIS.html',wait_until='networkidle')
+    page.locator('#choose-coordinator').click()
     assert page.locator('#login-form').is_visible()
     page.locator('#username').fill('orientacion');page.locator('#password').fill('FRJ508')
     page.locator('#login-terms').check();page.locator('#login-form button[type=submit]').click()
+    page.locator('#coordinator-results').click()
     loaded=False
     def load(kind):
         global loaded
@@ -48,11 +50,11 @@ with sync_playwright() as p:
         loaded=True
 
     def export(name):
-        page.locator('#export-pdf').click();page.locator('#pdf-dni').fill('11223344B');page.locator('#pdf-terms').check()
+        page.locator('#export-pdf').click();secret=page.locator('#pdf-secret').input_value(); page.locator('#pdf-saved').check();page.locator('#pdf-terms').check()
         with page.expect_download() as event:page.locator('#pdf-confirm').click()
         target=out/(name+'.pdf');event.value.save_as(str(target));page.locator('#pdf-cancel').click()
         with fitz.open(target) as reader:
-            assert reader.needs_pass and reader.authenticate('11223344B')
+            assert reader.needs_pass and reader.authenticate(secret)
             text='\n'.join(sheet.get_text() for sheet in reader)
             for sheet in reader:
                 assert abs(sheet.rect.width-595.28)<1 and abs(sheet.rect.height-841.89)<1
@@ -95,7 +97,7 @@ with sync_playwright() as p:
                 assert 'Sin datos disponibles para esta ficha.' in text
             elif kind=='zero':
                 assert 'Bullying' in text and '0 / 3' in text
-                if view=='student':assert 'No' in text
+                if view=='student':assert sum(line.strip().casefold()=='no' for line in text.splitlines()) >= 2
             else:
                 assert 'Relaciones de amistad' not in text and 'Top 3' not in text
                 assert 'Bullying' in text

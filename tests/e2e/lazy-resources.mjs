@@ -42,11 +42,11 @@ try{
  await page.locator('#tab-center:enabled').waitFor();assert.equal(workerRequests('parser').length,2);
  assert.equal(workerRequests('pdf').length,0);
  // PDF crypto is fetched only on confirmation. HTTP failure has no plaintext fallback.
- await page.locator('#export-pdf').click();await page.locator('#pdf-dni').fill('11223344B');await page.locator('#pdf-terms').check();
+ await page.locator('#export-pdf').click();await page.locator('#pdf-saved').check();await page.locator('#pdf-terms').check();
  let downloads=0;page.on('download',()=>downloads++);
  await page.locator('#pdf-confirm').click();await page.locator('#pdf-status').filter({hasText:'Comprueba la conexión'}).waitFor();
  assert.equal(downloads,0);assert.equal(workerRequests('pdf').length,1);
- await page.locator('#pdf-dni').fill('11223344B');await page.locator('#pdf-terms').check();
+ await page.locator('#pdf-saved').check();await page.locator('#pdf-terms').check();
  const ready=page.waitForEvent('download');await page.locator('#pdf-confirm').click();
  const download=await ready;const destination=path.join(output,'protected.pdf');await download.saveAs(destination);
  assert.match((await fs.readFile(destination)).toString('latin1'),/\/Encrypt/);assert.equal(downloads,1);
@@ -59,7 +59,7 @@ try{
    window.PbisResources={worker:()=>new Promise(resolve=>{complete=resolve;})};
    window.Worker=class extends NativeWorker{constructor(...args){created++;super(...args);}};
    try{
-     const pending=PbisPdfCrypto.protect(new ArrayBuffer(10),'12345678Z',{current:()=>current}).catch(error=>error.message);
+     const pending=PbisPdfCrypto.protect(new ArrayBuffer(10),PbisPdfCrypto.newPassword(),{current:()=>current}).catch(error=>error.message);
      current=false;complete('unused worker');return {message:await pending,created};
    }finally{window.PbisResources=original;window.Worker=NativeWorker;}
  });

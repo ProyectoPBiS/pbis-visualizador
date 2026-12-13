@@ -102,14 +102,14 @@ test('snapshot validation rejects unauthorized destinations, extra fields, dupli
 
 test('new nomination payloads round-trip through unchanged coordinator and tutor credentials; historical payloads still open',async()=>{
  const source=data(),allowed=[P.classes(source)[0].key];
- const accounts=[{username:'orientacion',coordinatorUsername:'Mi coordinador',password:'contraseña local'},{username:'2ESOA',accountType:'classroom',password:'Toro05Leon',allowed}];
+ const accounts=[{username:'orientacion',coordinatorUsername:'Mi coordinador',password:'contraseña local'},{username:'2ESOA',accountType:'classroom',password:'ABCDX-FGHJK-LMNPQ-RSTUV-WXYZ2',allowed}];
  const built=await P.build({data:source,center:'Centro 9000',accounts});
- assert.equal(P.parseFile(built.text).schema,'pbis.protected.v1');
+ assert.equal(P.parseFile(built.text).schema,'pbis.protected.v2');
  assert.equal(P.parseFile(built.text).kdf,'PBKDF2-SHA256');
- for(const secret of ['"Pablo"','"U1"','"bullying_red"','"mediacion_red"','"contraseña local"','"Toro05Leon"'])assert.ok(!built.text.includes(secret));
+ for(const secret of ['"Pablo"','"U1"','"bullying_red"','"mediacion_red"','"contraseña local"','"ABCDX-FGHJK-LMNPQ-RSTUV-WXYZ2"'])assert.ok(!built.text.includes(secret));
  const coordinator=await P.open(built.text,'Mi coordinador','contraseña local',{coordinator:true});
- const recovery=await P.open(built.text,'ORIENTACIÓN','FRJ508',{coordinator:true});
- const tutor=await P.open(built.text,'2esoa','Toro05Leon');
+ const recovery=await P.open(built.text,'ORIENTACIÓN',built.recoveryKey,{coordinator:true});
+ const tutor=await P.open(built.text,'2esoa','ABCDX-FGHJK-LMNPQ-RSTUV-WXYZ2');
  assert.deepEqual(coordinator.data.students.map(r=>r.bullying_red),source.students.map(r=>r.bullying_red));
  assert.deepEqual(recovery.data.students.map(r=>r.mediacion_red),source.students.map(r=>r.mediacion_red));
  assert.equal(tutor.grant.role,'tutor');assert.equal(tutor.admin,null);
@@ -118,7 +118,7 @@ test('new nomination payloads round-trip through unchanged coordinator and tutor
  await assert.rejects(P.open(built.text,'2ESOA','Rana05Leon'),/incorrectos/);
  const legacy=structuredClone(source);for(const row of legacy.students){delete row.bullying_red;delete row.mediacion_red;}
  const previous=await P.build({data:legacy,center:'Centro 9000',accounts});
- const oldTutor=await P.open(previous.text,'2ESOA','Toro05Leon');
+ const oldTutor=await P.open(previous.text,'2ESOA','ABCDX-FGHJK-LMNPQ-RSTUV-WXYZ2');
  assert.equal(oldTutor.data.students.length,2);
  assert.ok(oldTutor.data.students.every(r=>!Object.hasOwn(r,'bullying_red')&&!Object.hasOwn(r,'mediacion_red')));
 });

@@ -12,7 +12,7 @@ function classroomProject(data,profile){
   const joined=C.validateAndJoin(data.students,null,data.groups),center='Centro 3705';
   const row=A.plan(joined,center).find(c=>c.course===profile.course&&(profile.group?c.group.replace(/\s/g,'')===profile.group.replace(/\s/g,''):c.group==='A'));
   if(!row)throw Error('Missing classroom fixture '+profile.username);
-  const accounts=A.accounts([row],true,{orientationPassword:'FRJ508'});
+  const accounts=A.accounts([row],true,{orientationPassword:'Clave de prueba con datos de ejemplo'});
   const built=await P.build({data:joined,center,accounts});
   return {bytes:new TextEncoder().encode(built.text),account:accounts[1],count:row.count};
  })());return cache.get(profile.username);
@@ -280,22 +280,22 @@ test('inactivity sends pending feedback before closing; tab exit warns and demo 
  const f=fixture();await f.login('tutoria1eso');await f.upload();await f.addOpinion();
  let prevented=false;const event={preventDefault(){prevented=true;}};f.listeners.beforeunload(event);assert.equal(prevented,true);
  await f.tick(13*60*1000+1);assert.ok(f.el('continue-session'));assert.ok(f.el('report-content'));assert.equal(f.fetches.length,0);
- f.el('continue-session').onclick();await f.tick(15*60*1000+1);assert.match(f.el('root').innerHTML,/confirmado el registro/);assert.equal(f.fetches.length,1);
+ f.el('continue-session').onclick();await f.tick(15*60*1000+1);assert.match(f.el('root').innerHTML,/caducado/);assert.equal(f.fetches.length,1);
  await f.login('demo','DEMO26');await f.el('load-demo').onclick();await f.addOpinion();prevented=false;f.listeners.beforeunload(event);assert.equal(prevented,false);
 });
 
-test('an inactivity send failure retains all feedback and retries the identical batch',async()=>{
+test('inactivity retires data even if the feedback receipt fails',async()=>{
  const f=fixture({failSend:true});await f.login('tutoria1eso');await f.upload();await f.addOpinion();
- await f.tick(15*60*1000+1);assert.ok(f.el('report-content'));assert.equal(f.fetches.length,1);assert.ok(f.el('review-pending-state'));
+ await f.tick(15*60*1000+1);assert.ok(f.el('choose-tutor'));assert.equal(f.fetches.length,1);assert.ok(!f.el('report-content'));
  f.setFailSend(false);await f.tick(15*60*1000+1);
- assert.equal(f.fetches.length,2);assert.equal(f.fetches[0].options.body,f.fetches[1].options.body);assert.ok(f.el('choose-tutor'));
+ assert.equal(f.fetches.length,1);assert.ok(f.el('choose-tutor'));
 });
 
-test('inactivity never drops an incomplete opinion or sends it as a completed response',async()=>{
+test('inactivity clears unfinished drafts and only sends completed opinions',async()=>{
  const f=fixture();await f.login('tutoria1eso');await f.upload();await f.addOpinion();f.setDraftCount(1);
- await f.tick(15*60*1000+1);assert.ok(f.el('report-content'));assert.ok(f.el('review-incomplete-open'));assert.equal(f.fetches.length,0);
- await f.tick(60*1000);assert.ok(f.el('report-content'));assert.equal(f.fetches.length,0);
- f.setDraftCount(0);await f.tick(60*1000);assert.equal(f.fetches.length,1);assert.ok(f.el('choose-tutor'));
+ await f.tick(15*60*1000+1);assert.ok(!f.el('report-content')); assert.ok(f.el('choose-tutor'));assert.equal(f.fetches.length,1);
+ assert.match(f.el('root').innerHTML,/descartado/);
+ await f.tick(60*1000);assert.equal(f.fetches.length,1);
 });
 
 test('one app feedback button per block without bringing back student assessments',async()=>{
@@ -322,7 +322,7 @@ test('three app contributions produce one confirmed close request, with no stude
  f.addAppOpinion('roster','roster',null,'Quiero buscar por código','improvement');
  f.el('tab-network').onclick();f.addAppOpinion('network','network',3,'Mejorar el tamaño');
  assert.equal(f.fetches.length,0);await f.el('logout').onclick();assert.equal(f.fetches.length,0);
- assert.match(f.el('review-send-dialog').innerHTML,/único correo/);assert.doesNotMatch(f.el('review-send-dialog').innerHTML,/código de estudiante/);
+ assert.match(f.el('review-send-dialog').innerHTML,/se agrupan en un envío/);assert.doesNotMatch(f.el('review-send-dialog').innerHTML,/código de estudiante/);
  await f.el('review-preview-send').onclick();assert.equal(f.fetches.length,1);assert.ok(f.el('choose-tutor'));
  const packet=JSON.parse(f.fetches[0].options.body);assert.equal(packet.recordCount,'3');assert.equal(JSON.parse(packet.feedback_json).records.length,3);
  assert.doesNotMatch(JSON.stringify(packet),/sourceSha256|studentId|amistad_recibida|Nombre|password/);

@@ -54,8 +54,10 @@ with sync_playwright() as p:
     page=context.new_page(); errors=[]
     page.on('pageerror',lambda error: errors.append(str(error)))
     page.goto(args.url+'/PBIS.html',wait_until='networkidle')
+    page.locator('#choose-coordinator').click()
     page.locator('#username').fill('orientacion'); page.locator('#password').fill('FRJ508')
     page.locator('#login-terms').check(); page.locator('#login-form button[type=submit]').click()
+    page.locator('#coordinator-results').click()
     loaded=False
     def load(kind):
         global loaded
@@ -67,11 +69,11 @@ with sync_playwright() as p:
         loaded=True
 
     def pdf(name):
-        page.locator('#export-pdf').click(); page.locator('#pdf-dni').fill('11223344B'); page.locator('#pdf-terms').check()
+        page.locator('#export-pdf').click(); secret=page.locator('#pdf-secret').input_value(); page.locator('#pdf-saved').check(); page.locator('#pdf-terms').check()
         with page.expect_download() as event: page.locator('#pdf-confirm').click()
         target=out/(name+'.pdf'); event.value.save_as(str(target)); page.locator('#pdf-cancel').click()
         with fitz.open(target) as reader:
-            assert reader.needs_pass; assert reader.authenticate('11223344B')
+            assert reader.needs_pass; assert reader.authenticate(secret)
             return '\n'.join(p.get_text() for p in reader)
 
     for kind in ['missing','blank']:

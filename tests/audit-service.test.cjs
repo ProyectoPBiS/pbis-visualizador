@@ -13,10 +13,10 @@ test('private registration, authenticated append, replay repair, no duplicate ev
  const event={schema:'pbis.access.v1',projectId,revision:1,userCode,sessionId:crypto.randomUUID(),fileName:'Centro 4826.pbis',eventId:crypto.randomUUID(),type:'open',clientTime:new Date().toISOString()};
  assert.throws(()=>c.receivePbisEvent_({token:crypto.randomBytes(32).toString('base64'),event}),/autorizado/);
  assert.equal(c.receivePbisEvent_({token,event}).ok,true);assert.equal(c.receivePbisEvent_({token,event}).ok,true);assert.equal(sheets.get('Eventos').rows.length,2);assert.equal(sheets.get('Sesiones').rows.length,2);assert.equal(sheets.get('Sesiones').rows[1][14],'Sin cierre confirmado');
- assert.throws(()=>c.receivePbisEvent_({token,event:{...event,fileName:'otro.pbis'}}),/otro contenido/);
+ assert.throws(()=>c.receivePbisEvent_({token,event:{...event,type:'close'}}),/otro contenido/);
  assert.throws(()=>c.receivePbisEvent_({token,event:{...event,students:[]}}),/no válido/);
  sheets.get('Sesiones').rows.splice(1);c.receivePbisEvent_({token,event});assert.equal(sheets.get('Sesiones').rows.length,2);assert.equal(sheets.get('Eventos').rows.length,2);
- const unsafeName={...event,eventId:crypto.randomUUID(),fileName:'=prueba.pbis',sessionId:crypto.randomUUID()};c.receivePbisEvent_({token,event:unsafeName});c.receivePbisEvent_({token,event:unsafeName});assert.equal(sheets.get('Eventos').rows.length,3);assert.equal(sheets.get('Eventos').rows[2][7][0],'\u200b');
+ const unsafeName={...event,eventId:crypto.randomUUID(),fileName:'=prueba.pbis',sessionId:crypto.randomUUID()};c.receivePbisEvent_({token,event:unsafeName});c.receivePbisEvent_({token,event:unsafeName});assert.equal(sheets.get('Eventos').rows.length,3);assert.equal(sheets.get('Eventos').rows[2][7],'No enviado');
  c.receivePbisEvent_({token,event:{...event,eventId:crypto.randomUUID(),type:'close'}});assert.equal(sheets.get('Sesiones').rows[1][14],'Cierre confirmado');
  assert.ok(!JSON.stringify(sheets.get('Eventos').rows).includes(token));
 });
@@ -24,7 +24,7 @@ test('private registration, authenticated append, replay repair, no duplicate ev
 function connection(){return {schema:'pbis.audit-connection.v1',endpoint:'https://script.google.com/macros/s/TEST/exec',projectId:crypto.randomUUID(),revision:1,userCode:'U-'+crypto.randomUUID(),username:'orientacion',token:crypto.randomBytes(32).toString('base64')};}
 test('classroom accounts register their classroom username without a DNI or password',async()=>{
  const P=require('../src/protected-project.js'),A=require('../src/project-accounts.js'),data=require('./protected-fixture.cjs').data();
- const accounts=A.accounts(A.plan(data,'Centro 4826'),false,{orientationPassword:'FRJ508'}),built=await P.build({data,center:'Centro 4826',accounts});
+ const accounts=A.accounts(A.plan(data,'Centro 4826'),false,{orientationPassword:'Clave de prueba con datos de ejemplo'}),built=await P.build({data,center:'Centro 4826',accounts});
  const {context:c,sheets}=service();c.registerProjectFromJson(JSON.stringify(built.manifest));
  const opened=await P.open(built.text,'1ESOA',accounts.find(a=>a.username==='1ESOA').password);
  const event={schema:'pbis.access.v2',projectId:built.projectId,revision:1,userCode:opened.grant.userCode,sessionId:crypto.randomUUID(),fileName:'Centro.pbis',eventId:crypto.randomUUID(),type:'open',clientTime:new Date().toISOString(),centers:['Centro 4826']};

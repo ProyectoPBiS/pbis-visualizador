@@ -1,12 +1,12 @@
 {
-  "package": "@neslinesli93/qpdf-wasm",
-  "version": "0.3.0",
-  "url": "https://registry.npmjs.org/@neslinesli93/qpdf-wasm/-/qpdf-wasm-0.3.0.tgz",
-  "integrity": "sha512-ObyTmabopTMwN6AGwrEkmDbdmM5wnwlRdn9jnJYQ2KbBUPdPDcfNf1QkcWFOVD+qIgSqILz9nK51e22T+x+gkQ==",
+  "package": "@soulehshaikh99/qpdf-wasm",
+  "version": "0.4.1",
+  "url": "https://registry.npmjs.org/@soulehshaikh99/qpdf-wasm/-/qpdf-wasm-0.4.1.tgz",
+  "integrity": "sha512-HO1TamF1b6zUJhbA1CDlur+duyJPO+/3qxrxOfbXu3KK/ZU3QWw/9maZc4M/wVbt6wjp5XAcBI3VEycZS8sxgQ==",
   "files": {
-    "qpdf.js": "c0e8fe62e0c3385dd8cb5d6b613f74d87a4138a3a3343e2add45a067a14d0884",
-    "qpdf.wasm": "abd933f4ccace4f732999381b21aec8b7e3726f18a5b167fafd57f88dd440876"
+    "qpdf.js": "d5a86d90152645212640f28b33bb62c178952c1abd244e8fea58b3c6ca3bcf1c",
+    "qpdf.wasm": "b732e44587bbbb9a9dac9a4b2289f8aed658cac6de6a43bdec9cb8698e29fbf4"
   },
-  "upstream": "https://github.com/neslinesli93/qpdf-wasm",
-  "qpdf": "12.2.0"
+  "upstream": "https://github.com/soulehshaikh99/qpdf-wasm",
+  "qpdf": "12.4.2"
 }

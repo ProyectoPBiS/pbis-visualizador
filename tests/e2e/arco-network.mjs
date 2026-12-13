@@ -31,15 +31,15 @@ await page.route('**/*',route=>{if(route.request().url().startsWith('file:'))ret
 const panel=()=>page.locator('.arco-network');
 const positions=()=>panel().locator('.arco-student').evaluateAll(nodes=>nodes.map(n=>[n.dataset.arcoToken,n.getAttribute('transform')]));
 const edges=kind=>panel().locator(`[data-arco-kind="${kind}"]`).evaluateAll(nodes=>nodes.map(n=>[n.dataset.arcoFrom,n.dataset.arcoTo,Number(n.dataset.arcoCount)]).sort());
-async function coordinator(){await page.goto(url);await page.locator('#choose-coordinator').click();await page.locator('#username').fill('coordinacion-local');await page.locator('#password').fill('clave-ficticia');await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();}
+async function coordinator(){await page.goto(url);await page.locator('#choose-coordinator').click();await page.locator('#username').fill('coordinacion-local');await page.locator('#password').fill('clave-ficticia de pruebas');await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();}
 async function tutor(account,file,password=account.password){await page.goto(url);await page.locator('#choose-tutor').click();await page.locator('#username').fill(account.username);await page.locator('#password').fill(password);await page.locator('#login-terms').check();await page.locator('#tutor-project').setInputFiles(file);await page.locator('#login-form button[type=submit]').click();}
 async function network(){await page.locator('#tab-network:enabled').waitFor();await page.locator('#tab-network').click();await panel().locator('.arco-student').first().waitFor();}
 try{
  // Build and download both files through the actual administration UI.
  await coordinator();await page.locator('#coordinator-admin').click();await page.locator('#admin-file').setInputFiles(excel);
  await page.locator('#admin-source-status').filter({hasText:'6 estudiantes preparados · 2 aulas.'}).waitFor();
- const generated=await generateProject(page,out,'red-actual','clave-ficticia');assert.equal(generated.accounts.length,2);
- const bytes=await fs.readFile(generated.project),opened=await P.open(bytes,'coordinacion-local','clave-ficticia',{coordinator:true});
+ const generated=await generateProject(page,out,'red-actual','clave-ficticia de pruebas');assert.equal(generated.accounts.length,2);
+ const bytes=await fs.readFile(generated.project),opened=await P.open(bytes,'coordinacion-local','clave-ficticia de pruebas',{coordinator:true});
  assert.deepEqual(opened.data.students.map(r=>r.bullying_red),data.students.map(r=>r.bullying_red));
  let account;
  for(const candidate of generated.accounts){const session=await P.open(bytes,candidate.username,candidate.password);if(session.data.students.some(s=>s.ID==='U1')){account=candidate;assert.deepEqual(session.data.students.map(s=>s.ID).sort(),[...localIds].sort());}}
@@ -164,7 +164,7 @@ try{
  }
  checks.mobileWidths=[390,320];checks.selectedMobileDetailFits=true;checks.zoomAndResizeKeepPositions=true;
  // A broader encrypted grant does not reveal other classrooms in this tutor drawing.
- const broader=await P.build({data,center:'Centro 9900',accounts:[{username:'orientacion',coordinatorUsername:'coordinacion-local',password:'clave-ficticia'},{...account,accountType:'classroom',allowed:P.classes(data).map(c=>c.key)}]});
+ const broader=await P.build({data,center:'Centro 9900',accounts:[{username:'orientacion',coordinatorUsername:'coordinacion-local',password:'clave-ficticia de pruebas'},{...account,accountType:'classroom',allowed:P.classes(data).map(c=>c.key)}]});
  const broaderFile=path.join(out,'tutor-dos-aulas.pbis');await fs.writeFile(broaderFile,broader.text);
  await tutor(account,broaderFile);await network();assert.equal(await page.locator('#group').inputValue(),'A');
  assert.equal(await panel().locator('.arco-student').count(),4);assert.doesNotMatch(await panel().innerHTML(),/HIDDENB1|HIDDENB2|Teresa|Ignacio|2\.º ESO · B/);
@@ -174,7 +174,7 @@ try{
  checks.broaderTutorGrantStillUsesCurrentClass=true;
  // Legacy payload uses the same documented format without the new optional links.
  const legacy=structuredClone(data);for(const row of legacy.students){delete row.bullying_red;delete row.mediacion_red;}
- const legacyAccounts=[{username:'orientacion',coordinatorUsername:'coordinacion-local',password:'clave-ficticia'},...generated.accounts.map(a=>({...a,accountType:'classroom',allowed:[...P.classes(data)].filter(c=>a.username.endsWith(c.group)).map(c=>c.key)}))];
+ const legacyAccounts=[{username:'orientacion',coordinatorUsername:'coordinacion-local',password:'clave-ficticia de pruebas'},...generated.accounts.map(a=>({...a,accountType:'classroom',allowed:[...P.classes(data)].filter(c=>a.username.endsWith(c.group)).map(c=>c.key)}))];
  const historical=await P.build({data:legacy,center:'Centro 9900',accounts:legacyAccounts}),legacyFile=path.join(out,'red-anterior.pbis');await fs.writeFile(legacyFile,historical.text);
  const oldOpened=await P.open(historical.text,account.username,account.password);assert.ok(oldOpened.data.students.every(s=>!Object.hasOwn(s,'bullying_red')&&!Object.hasOwn(s,'mediacion_red')));assert.deepEqual(oldOpened.data.students.map(s=>s.ID).sort(),[...localIds].sort());
  await page.setViewportSize({width:1440,height:1000});await tutor(account,legacyFile);await network();

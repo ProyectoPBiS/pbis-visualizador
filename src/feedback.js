@@ -48,7 +48,7 @@
     el('save').hidden=!!config.batchOnClose;el('save').disabled=d.busy; el('save').textContent=config.endpoint?'Guardar Excel aparte':'Guardar opinión en Excel';
     el('new').hidden=!d.opinion;el('new').disabled=d.busy;
     el('mode').textContent=config.batchOnClose
-      ? session.demo?'Práctica: esta opinión se eliminará al salir de la demo.':'Añádela a esta sesión y usa «Revisar y enviar». También se intentará enviar tras 15 minutos sin actividad. Hasta recibir confirmación del servicio solo está en esta sesión.'
+      ? session.demo?'Práctica: esta opinión se eliminará al salir de la demo.':'Añádela a esta sesión y usa «Revisar y enviar». También se intentará enviar tras 15 minutos sin actividad. Al caducar se borran los pendientes, incluso si falla el envío.'
       : config.provider==='formspree'
       ? `Al enviar, Formspree guardará la opinión y gestionará el aviso a ${config.recipient}. El correo contiene la opinión, sin Excel adjunto. Puedes guardar el Excel aparte. El archivo de datos permanece en tu equipo.`
       : config.endpoint
@@ -58,7 +58,7 @@
       el('context').textContent=context.sheet===context.section?M.sections[context.section]:`${names[context.sheet]} · ${M.sections[context.section]}`;
       el('codes').textContent='';
       el('mode').textContent=session.demo?'Solo práctica: no se envía ningún correo.':'Se reunirá con tus otras aportaciones en un único correo al cerrar sesión. También se intentará enviar tras 15 min sin actividad. Necesita conexión.';
-      dialog.querySelector('.feedback-privacy').textContent='El equipo PBIS recibirá mediante Formspree tu cuenta, rol, código de sesión, apartado, voto y comentario, con la fecha y versión. No se añaden datos de estudiantes, el archivo ni contraseñas. No escribas nombres ni información personal del alumnado en el comentario. Hasta confirmar el envío, las aportaciones solo están en esta sesión.';
+      dialog.querySelector('.feedback-privacy').textContent='El equipo PBIS recibirá mediante Formspree tu cuenta, rol, código de sesión, apartado, voto y comentario, con la fecha y versión. No se añaden datos de estudiantes, el archivo ni contraseñas. No escribas nombres ni información personal del alumnado en el comentario. Al caducar la consulta se descartan los borradores y pendientes.';
     }
     el('comment-option').textContent=context.scope==='app'&&d.kind!=='opinion'?'Necesario':'Opcional';
     el('kind-label').hidden=context.scope!=='app';el('kind').value=d.kind;el('kind').disabled=!!d.opinion||d.busy;

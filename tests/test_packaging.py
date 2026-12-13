@@ -32,7 +32,7 @@ class PackagingTests(unittest.TestCase):
         files = pack.application_files(ROOT)
         self.assertEqual(set(files), {'PBIS.html', 'index.html', 'condiciones.html', 'guia.html', 'privacidad.html', 'cookies.html', 'metodologia.html', 'LICENSE-d3.txt', 'LICENSE-space-grotesk.txt', 'CONDICIONES_USO.md', 'EMPIEZA-AQUI.txt',
                                       'COMPONENTES.txt', 'LICENSE-SheetJS.txt', 'PROYECTOS_PROTEGIDOS.md', 'REGISTRO_ACCESOS.md',
-                                      'LICENSE-jsPDF.txt','LICENSE-qpdf.txt','EXPORTACION_PDF.md','PROMPT_EXPORTACION_PDF.md'})
+                                      'LICENSE-jsPDF.txt','LICENSE-qpdf.txt','EXPORTACION_PDF.md'})
         self.assertEqual(files['PBIS.html'], (ROOT / 'release/PBIS.html').read_bytes())
         self.assertEqual(files['index.html'], (ROOT / 'release/index.html').read_bytes())
         self.assertIn(b'window.PBIS_PARSER=', files['PBIS.html'])

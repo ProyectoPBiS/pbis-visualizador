@@ -41,7 +41,7 @@
     const title=view==='student'?fullName(r):view==='center'?selection.center:selection.course+' '+selection.group;
     const report={type:view==='student'?'Ficha del alumno':view==='center'?'Informe del colegio':mode==='students'?'Fichas del alumnado':'Informe general de la clase',title,
       scope:selection.center+(view==='student'?' · '+r.Curso+' '+r.Grupo:''),context:[],identity:mark,sections:[],view,mode,networkNote:'',
-      filename:'PBIS-'+(view==='group'&&mode==='students'?'alumnos':view)+'-'+(view==='student'?fullName(r):selection.center+(view==='group'?'-'+selection.course+'-'+selection.group:'')).replace(/[^a-z0-9_-]/gi,'_')+'.pdf'};
+      filename:'PBIS-informe.pdf'};
     if(view==='group'&&mode==='students'){
       report.students=classroom.slice().sort((a,b)=>fullName(a).localeCompare(fullName(b),'es',{numeric:true})).map(s=>model({view:'student',selection:{...selection,student:s.ID},students,groups,identity:mark,demo,relationshipReach}));
       return report;
@@ -201,7 +201,7 @@
     const result=canvas.toDataURL('image/png');canvas.width=canvas.height=0;image.src='';return result;
   }
   async function generate(report,{password,current=()=>true}={}){
-    password=window.PbisPdfCrypto.normalizeDni(password);
+    password=window.PbisPdfCrypto.checkPassword(password);
     if(!current())throw Error('La consulta ha cambiado. Repite la descarga.');
     if(!report.identity?.header||(!report.identity.watermark&&report.identity.header!=='Equipo orientador'))throw Error('No se puede generar un PDF sin identificación.');
     const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true});
@@ -434,7 +434,7 @@
 
   function download(blob,filename){
     if(!(blob instanceof Blob)||blob.type!=='application/pdf')throw Error('No se ha preparado un PDF protegido.');
-    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='PBIS-informe-'+globalThis.crypto.randomUUID()+'.pdf';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   return Object.freeze({identity,model,snapshotNetwork,generate,download});
 });

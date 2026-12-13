@@ -4,13 +4,16 @@
   else root.PbisPdfCrypto=factory(root);
 })(typeof window==='undefined'?globalThis:window,function(root){
   'use strict';
-  function normalizeDni(value){
-    const dni=String(value??'').trim().toUpperCase();
-    if(!/^\d{8}[A-Z]$/.test(dni)||'TRWAGMYFPDXBNJZSQVHLCKE'[Number(dni.slice(0,8))%23]!==dni[8])throw Error('Introduce tu DNI completo: ocho cifras y su letra, sin espacios ni guiones.');
-    return dni;
+  function newPassword(){
+    const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    return [...root.crypto.getRandomValues(new Uint8Array(25))].map(b=>chars[b&31]).join('').match(/.{5}/g).join('-');
+  }
+  function checkPassword(value){
+    if(typeof value!=='string'||!/^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){4}$/.test(value))throw Error('Genera una clave nueva para este informe.');
+    return value;
   }
   function protect(bytes,password,{current=()=>true}={}){
-    password=normalizeDni(password);
+    password=checkPassword(password);
     if(!current())return Promise.reject(Error('La consulta ha cambiado. Repite la descarga.'));
     if(!(bytes instanceof ArrayBuffer)||bytes.byteLength>80*1024*1024)return Promise.reject(Error('El PDF supera el tamaño admitido. Prueba sin incluir la red.'));
     if(!(root.PBIS_PDF_CRYPTO_WORKER||root.PBIS_WORKER_ASSETS?.pdf)||!root.PbisResources||!root.Worker||!root.WebAssembly)return Promise.reject(Error('Este navegador no permite proteger el PDF. Usa una versión actual de Edge, Chrome, Firefox o Safari.'));
@@ -40,5 +43,5 @@
     });
     });
   }
-  return Object.freeze({normalizeDni,protect});
+  return Object.freeze({newPassword,checkPassword,protect});
 });

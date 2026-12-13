@@ -16,19 +16,19 @@ let demoAbort=null;
 let tour=null;
 let protectedSession=null,accessAudit=null,auditTimer=null,finishing=false,watermarkObserver=null;
 // Only in this session's closure; never copied to the profile, audit or feedback.
-let pdfAccountDni='';
+
 let orientationConnection=null,auditLoadKey='';const auditSessions=new Set();
 function auditNote(){let note=document.querySelector('.protected-audit-status');if(!note){note=document.createElement('div');note.className='protected-audit-status';note.setAttribute('role','status');document.querySelector('.topbar').after(note);}return note;}
 function endCurrentAudit(){const audit=accessAudit;accessAudit=null;auditLoadKey='';if(audit)audit.enqueue('close')?.finally(()=>{if(!audit.pending()){audit.dispose();auditSessions.delete(audit);}});}
 function beginAudit(options){
- endCurrentAudit();const note=options.endpoint||window.PBIS_DIRECTOR_TOOLS?auditNote():null;let audit;
+ endCurrentAudit();const note=auditNote();let audit;
  audit=window.PbisAccessAudit.create({...options,onStatus:message=>{if(note?.isConnected&&(!audit||accessAudit===audit))note.textContent=message;}});
  accessAudit=audit;auditSessions.add(audit);audit.enqueue('open');
  if(auditTimer===null)auditTimer=setInterval(()=>{for(const item of auditSessions){if(item===accessAudit&&!document.hidden&&Date.now()-lastActivity<5*60*1000)item.enqueue('activity');else item.flush();if(item!==accessAudit&&!item.pending()){item.dispose();auditSessions.delete(item);}}},5*60*1000);
 }
 function registerOrientationConsultation(){
  if(demoSession||protectedSession||profile?.role!=='orientador'||sourceMode!=='files'||!dataset)return;
- if(!orientationConnection){if(window.PBIS_DIRECTOR_TOOLS)auditNote().textContent='Registro de accesos sin activar. Puedes conectar tu hoja desde «Registro de accesos».';return;}
+ if(!orientationConnection){auditNote().textContent='Consulta local · Registro de accesos sin activar.';return;}
  const key=books.data.sha256+'|'+fileVersion.data+'|'+document.getElementById('sheet-data').value;if(key===auditLoadKey)return;
  const centers=[...new Set(dataset.students.map(r=>r.Centro||r.Campus))];
  beginAudit({...orientationConnection,role:'orientador',maskedDni:'',centers});auditLoadKey=key;
@@ -53,8 +53,7 @@ function projectWatermark(){
 }
 async function activateProtected(session,fileName,buffer,current=()=>true){
  const sha256=await window.PbisLinkedFeedback.fingerprint(buffer);if(!current())return;
- const creatorDni=session.grant.role==='tutor'&&session.grant.accountType==='dni'?window.PbisPdfCrypto.normalizeDni(entryCredentials?.username):'';
- clearState();protectedSession=session;pdfAccountDni=creatorDni;
+ clearState();protectedSession=session;
  profile={username:session.grant.userCode,role:session.grant.role,center:null,course:null,group:null,label:session.grant.role==='orientador'?'Equipo orientador':(session.grant.accountType==='classroom'?'Aula · ':'Docente · ')+window.PbisProtected.watermarkLabel(session.grant)};
  window.PbisFeedback.startSession(profile.role);sourceMode='protected';lastActivity=Date.now();workspace();
  dataset={students:session.data.students.map(r=>({...r,Nombre:C.displayName(r.Nombre||r.ID)})),groups:session.data.groups,warnings:[]};
@@ -64,6 +63,7 @@ async function activateProtected(session,fileName,buffer,current=()=>true){
  for(const id of ['tab-group','tab-roster','tab-student','tab-center','tab-network']){const button=document.getElementById(id);if(button)button.disabled=false;}
  document.getElementById('main').classList.add('results-mode');changeView(canViewCenter()?'center':'group');
  beginAudit({endpoint:session.grant.endpoint,projectId:session.projectId,revision:session.revision,userCode:session.grant.userCode,role:session.grant.role,maskedDni:session.grant.maskedDni,token:session.grant.auditToken,centers:[...new Set(dataset.students.map(r=>r.Centro||r.Campus))]});projectWatermark();
+ if(session.admin&&session.admin.schema!==window.PbisProtected.SCHEMA)closeStatus('Proyecto anterior. Conserva sus claves originales. Para renovar su protección, crea otra versión en Administrar el proyecto.');
  document.getElementById(canViewCenter()?'tab-center':'tab-group').focus();
 }
 function administerProject(){
@@ -97,12 +97,34 @@ function section(n,title,color){return `<div class="section-label ${color||''}">
 function metric(title,value,text,missingLabel){const valueHtml=value==null&&missingLabel?`<span class="missing">${E(missingLabel)}</span>`:score(value);return `<div class="metric"><div class="metric-top"><h4>${E(title)}</h4><div class="score">${valueHtml}</div></div><p>${E(text)}</p>${value==null&&missingLabel?'':meter(value,title)}</div>`;}
 function cancelJobs(kind){for(const job of [...jobs]){if(kind&&job.kind!==kind)continue;job.worker.terminate();URL.revokeObjectURL(job.url);clearTimeout(job.timer);jobs.delete(job);job.reject(Error('Lectura cancelada.'));}}
 function clearState(){
+ for(const d of document.querySelectorAll('dialog[open]'))d.close();
+ document.querySelectorAll('#pdf-secret,#recovery-key,#admin-secret').forEach(input=>input.value='');
  window.PBIS_PRIVATE_HOME?.destroy();window.PBIS_PRIVATE_HOME=null;
- resultFilter=null;studentOrigin='roster';rosterQuery='';rosterQueryScope='';document.getElementById('usage-terms-dialog')?.close();pdfAccountDni='';const pdfDni=document.getElementById('pdf-dni');if(pdfDni)pdfDni.value='';document.getElementById('pdf-dialog')?.remove();entryCredentials=null;removeProjectSession();stopTour();demoSession=false;closeDestination='login';closeAbort?.abort();closeAbort=null;demoAbort?.abort();demoAbort=null;closing=false;closeEventId=null;pendingReviewBatch=null;pendingReviewSignature=null;document.getElementById('review-send-dialog')?.remove();window.PBIS_UPDATE_CLOSE=null;window.PbisFeedback.reset();rosterReviews.clear();navigationSnapshots=[];navigationVersion++;relationshipReach='school';networkScope='group';networkInitialRelations=false;networkMemory=null;studentRoute=null;generation++;cancelJobs();sourceMode='none';books={data:null};dataset=null;profile=null;selection={center:'',course:'',group:'',student:''};rosterSort={key:'student',direction:'asc'};view='group';root.querySelectorAll('input').forEach(x=>{x.value='';});}
-async function finish(message='Sesión cerrada. Los datos se han retirado de la consulta.',destination='login'){
- if(finishing)return;finishing=true;
- try{if(auditSessions.size){document.getElementById('main')?.setAttribute('inert','');document.querySelector('.private-home')?.setAttribute('inert','');document.querySelector('.topbar')?.setAttribute('inert','');closeStatus('Cerrando la consulta…');await Promise.race([Promise.all([...auditSessions].map(audit=>audit.enqueue('close')||audit.flush())),new Promise(resolve=>setTimeout(resolve,6000))]);if([...auditSessions].some(audit=>audit.pending()))message+=' El cierre no se ha confirmado en el registro de accesos.';}
- clearState();demoSession=false;closeDestination='login';login(message);if(destination==='home')window.location.assign(window.PBIS_HOME||'index.html');}finally{finishing=false;}
+ resultFilter=null;studentOrigin='roster';rosterQuery='';rosterQueryScope='';document.getElementById('usage-terms-dialog')?.close();document.getElementById('pdf-dialog')?.remove();entryCredentials=null;removeProjectSession();stopTour();demoSession=false;closeDestination='login';closeAbort?.abort();closeAbort=null;demoAbort?.abort();demoAbort=null;closing=false;closeEventId=null;pendingReviewBatch=null;pendingReviewSignature=null;document.getElementById('review-send-dialog')?.remove();window.PBIS_UPDATE_CLOSE=null;window.PbisFeedback.reset();rosterReviews.clear();navigationSnapshots=[];navigationVersion++;relationshipReach='school';networkScope='group';networkInitialRelations=false;networkMemory=null;studentRoute=null;generation++;cancelJobs();sourceMode='none';books={data:null};dataset=null;profile=null;selection={center:'',course:'',group:'',student:''};rosterSort={key:'student',direction:'asc'};view='group';root.querySelectorAll('input').forEach(x=>{x.value='';});}
+// Drop educational data synchronously. A receipt must never control access to a screen.
+async function finish(message='Sesión cerrada. Los datos se han retirado de la consulta.',destination='login',batch=null){
+ if(finishing&&!profile)return;
+ finishing=true;
+ const audits=[...auditSessions];auditSessions.clear();
+ const tasks=audits.map(audit=>audit.enqueue('close')||audit.flush());
+ clearState();const ticket=generation;root.replaceChildren();login(message);finishing=false;
+ const choice=root.querySelector('.access-choice'),notice=choice?.querySelector('[role="status"]');
+ const inform=text=>{if(generation===ticket&&notice?.isConnected)notice.textContent+=' '+text;};
+ if(batch){
+   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000);
+   (async()=>{try{
+    if(batch.schemaVersion!=='pbis.app-feedback.v1'||!window.PBIS_BATCH?.endpoint)throw Error();
+    const response=await fetch(window.PBIS_BATCH.endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(batch),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:abort.signal});
+    if(!response.ok||(await response.json()).ok!==true)throw Error();
+    inform('Se ha confirmado la recepción de las opiniones añadidas.');
+   }catch{inform('No se pudo confirmar el envío de las opiniones. No quedan guardadas en este navegador.');}
+   finally{clearTimeout(timer);batch=null;}})();
+ }
+ try{
+  if(tasks.length)await Promise.race([Promise.allSettled(tasks),new Promise(resolve=>setTimeout(resolve,6000))]);
+  if(audits.some(a=>a.pending()))inform('El cierre no se ha confirmado en el registro de accesos.');
+ }finally{for(const a of audits)a.dispose();}
+ if(destination==='home'&&generation===ticket&&!profile&&choice?.isConnected)window.location.assign(window.PBIS_HOME||'index.html');
 }
 function bindBrand(){document.querySelectorAll('.brand-home').forEach(button=>button.onclick=()=>profile?requestSessionClose('home'):finish('','home'));}
 async function enterDemo(guided=false){
@@ -113,7 +135,7 @@ async function enterDemo(guided=false){
   window.PbisFeedback.startSession('orientador',{demo:true});lastActivity=Date.now();workspace();
   if(guided){tour={step:'load',lastStep:''};renderTour();}else await loadDemo();
 }
-async function reviewBatch(){
+function reviewBatch(){
   if(demoSession)return null;
   // Student/class annotations never enter the outgoing batch or JSON export.
   const {sessionCode,opinions:allOpinions}=window.PbisFeedback.sessionSnapshot();
@@ -171,7 +193,7 @@ async function showReviewPreview(destination=null){
     window.PbisFeedback.closeContext();
     const batch=await reviewBatch(),drafts=draftCount();if(!batch&&!drafts)return;
     const appOnly=!batch||batch.schemaVersion==='pbis.app-feedback.v1';
-    const disclosure=appOnly?'Todas tus aportaciones se reunirán en un único correo al equipo PBIS mediante Formspree. Incluye tu cuenta, rol, apartado, voto y comentario. No añade datos de estudiantes, el archivo ni contraseñas.':'Las anotaciones de alumnos y aulas son locales y no se envían.';
+    const disclosure=appOnly?'Tus opiniones añadidas se agrupan en un envío al equipo PBiS mediante Formspree. Incluye tu cuenta, rol, apartado, voto y comentario. No añade datos de estudiantes, el archivo ni contraseñas.':'Las anotaciones de alumnos y aulas son locales y no se envían.';
     document.getElementById('review-send-dialog')?.remove();
     const dialog=document.createElement('dialog');dialog.id='review-send-dialog';dialog.className='review-send-dialog';dialog.setAttribute('aria-labelledby','review-send-title');
     dialog.innerHTML=`<div class="feedback-heading"><h2 id="review-send-title">Revisa antes de enviar</h2><button type="button" class="quiet" id="review-preview-close">Volver a la consulta</button></div><p>${E(disclosure)}</p><p><button type="button" class="usage-link" data-usage-terms>Condiciones de uso y comunicación de datos</button></p><p>Destino: ${E(window.PBIS_FEEDBACK.recipient)} · ${E(batch?.recordCount||0)} registros.</p>${drafts?`<p role="alert">Tienes ${drafts} opiniones sin añadir. Revísalas o descártalas antes de enviar.</p><div class="review-send-actions"><button id="review-draft-open" type="button" class="btn secondary">Revisar borrador</button><button id="review-draft-discard" type="button" class="quiet">Descartar borradores</button></div>`:''}<pre id="review-preview-content"></pre><div class="review-send-actions"><button id="review-preview-send" type="button" class="btn" ${!batch||drafts?'disabled':''}>${destination?'Enviar y cerrar sesión':'Enviar valoraciones'}</button><button id="review-preview-save" type="button" class="btn secondary" ${!batch||drafts?'disabled':''}>Guardar copia JSON</button>${destination?'<button id="review-preview-discard" type="button" class="quiet">Cerrar sin enviar</button>':''}</div><p class="subtle">${destination?'Cerrar sin enviar elimina las valoraciones de esta sesión.':'Tras el envío podrás seguir consultando las fichas.'} La copia JSON permite conservar este resumen si no puedes enviarlo.</p>`;
@@ -196,6 +218,7 @@ async function closeWithReviews(destination='login',keepOpen=false){
   document.getElementById('main').inert=true;document.querySelector('.topbar').inert=true;document.querySelector('.private-home')?.setAttribute('inert','');
   try{
     const batch=await reviewBatch();
+    if(sendGeneration!==generation)return;
     if(!batch){await finish(completedPractice?'Práctica completada. Has cerrado la sesión: las fichas se han retirado y las valoraciones de práctica se han eliminado.':demoSession?'Demo cerrada. Las valoraciones de práctica se han eliminado.':undefined,closeDestination);return;}
     if(batch.schemaVersion!=='pbis.app-feedback.v1')throw Error('El envío de datos de alumnos o aulas está desactivado.');
     pendingReviewBatch=batch;
@@ -203,9 +226,9 @@ async function closeWithReviews(destination='login',keepOpen=false){
     closeStatus('Enviando las valoraciones de esta sesión…');
     closeAbort=new AbortController();
     const timer=setTimeout(()=>closeAbort?.abort(),20000);
-    let response;
+    let response;const controller=closeAbort;
     try{response=await fetch(window.PBIS_BATCH.endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(batch),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:closeAbort.signal});}
-    finally{clearTimeout(timer);closeAbort=null;}
+    finally{clearTimeout(timer);if(closeAbort===controller)closeAbort=null;}
     if(!response.ok)throw Error(response.status===429?'El servicio ha limitado los envíos. Inténtalo más tarde.':'Formspree no ha confirmado el registro.');
     const receipt=await response.json();
     if(sendGeneration!==generation)return;
@@ -214,7 +237,6 @@ async function closeWithReviews(destination='login',keepOpen=false){
     else await finish('Formspree ha confirmado el registro. El aviso por correo puede tardar.',closeDestination);
   }catch(error){
     if(!profile||sendGeneration!==generation)return;
-    lastActivity=Date.now();
     closeStatus(pendingReviewBatch?`No se ha podido confirmar el envío: ${error.message} La sesión permanece abierta. Si reintentas, podría llegar una copia adicional.`:`${error.message} No se ha enviado ninguna valoración. La sesión permanece abierta.`,true,keepOpen?null:closeDestination);
   }finally{if(sendGeneration===generation){closing=false;button.disabled=false;updateCloseAction();const main=document.getElementById('main'),bar=document.querySelector('.topbar');if(main)main.inert=false;if(bar)bar.inert=false;document.querySelector('.private-home')?.removeAttribute('inert');}}
 }
@@ -355,14 +377,14 @@ if(tutorEntry){
 }
 // Initial coordinator entry is not authenticated against an external service.
 // The chosen credentials stay in memory; an existing .pbis validates them locally.
-const projectPassword=password.trim().toUpperCase()==='FRJ508'?'FRJ508':password;
+const projectPassword=password;
 entryCredentials={username,password:projectPassword,accessMode:'coordinator',legacyAccount:true};document.getElementById('password').value='';
 demoSession=false;profile={username:'orientacion',role:'orientador',center:null,course:null,group:null,label:'Equipo orientador'};
 window.PbisFeedback.startSession('orientador');lastActivity=Date.now();workspace();window.PBIS_PRIVATE_HOME?.show('coordinator');};
 }
 function canViewCenter(){return profile?.role==='orientador';}
 function workspace(){
-root.innerHTML=`<header class="topbar"><div class="topbar-inner"><div>${brand()}<p class="brand-caption">Orientación y convivencia escolar</p></div><div class="top-actions">${demoSession?'':`<div class="user-info"><strong>${E(profile.label)}</strong>${E(profile.username)}</div>`}<button id="help-button" type="button" class="quiet">Ayuda</button><button id="logout" type="button" class="btn secondary">Cerrar sesión</button></div></div></header>${demoSession?'<div class="demo-mode-note"><span><strong>Modo demo</strong> · Datos simulados.</span><button id="demo-account" type="button" class="quiet">Acceder con mi cuenta →</button></div>':''}<main id="main" class="main"><div class="workspace-title"><div><span class="eyebrow">ESPACIO DE CONSULTA</span><h1>Comprender para acompañar.</h1><p>Explora el aula, compara los datos y abre cada ficha.</p></div><span class="pill"><span class="dot"></span>En tu navegador</span></div>${hasDemo&&demoSession?`<section class="demo-banner" aria-label="Prueba de concepto"><div><strong>Ejemplo para explorar las fichas</strong><p id="demo-source">Pulsa «Cargar datos demo» para consultar los datos simulados.</p></div><button id="load-demo" class="btn secondary" type="button">Cargar datos demo</button></section>`:''}<details id="import-details" class="upload-area${demoSession?' hidden':''}" open><summary>${svg('file').replace('<svg ','<svg width="18" height="18" ')}Archivos de la consulta <span id="import-summary" class="subtle">Carga el archivo de datos</span></summary><div class="import-body"><div class="uploads">${upload('data','01','Abrir proyecto','Selecciona tu archivo .pbis o Excel. Comprobaremos el acceso antes de mostrar las fichas.')}</div><div class="import-bottom"><button id="show-reports" class="btn" type="button" disabled>Abrir consulta <span aria-hidden="true">→</span></button></div><p id="import-error" class="error" role="alert"></p>${demoSession?'':'<button id="change-access" class="quiet" type="button">Cambiar usuario o contraseña</button>'}<p id="import-status" class="status" role="status" aria-live="polite"></p>${demoSession?'':'<p class="subtle">Si el proyecto tiene registro de uso activado, se comunicarán el código de cuenta, DNI parcial cuando corresponda, centros y fechas de uso a la hoja privada del equipo PBIS. No se envían los datos del alumnado a ese registro.</p>'}</div></details><div class="results-tools"><div><span class="eyebrow">CONSULTA DEL AULA</span><h1>Vista de aula</h1></div>${demoSession?'':'<button id="change-files" class="btn secondary" type="button">Cambiar archivo</button>'}</div><nav class="tabs" role="tablist" aria-label="Consultas" aria-orientation="vertical"><button id="tab-group" class="tab" role="tab" aria-selected="true" aria-controls="report-content" disabled>${svg('classroom')}<span>Aula</span></button><button id="tab-roster" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('roster')}<span>Estudiantes</span></button><button id="tab-student" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('person')}<span>Ficha de estudiante</span></button><button id="tab-network" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('network')}<span>Red de relaciones</span></button></nav><div id="filters" class="filters hidden"></div><div id="report-content" role="tabpanel" aria-labelledby="tab-group">${empty()}</div><footer class="bottom"><span>PBiS · 0.13.0 · Los Excel permanecen en este navegador.</span><span>Las fichas orientan la conversación; la interpretación es profesional.</span></footer></main>`;
+root.innerHTML=`<header class="topbar"><div class="topbar-inner"><div>${brand()}<p class="brand-caption">Orientación y convivencia escolar</p></div><div class="top-actions">${demoSession?'':`<div class="user-info"><strong>${E(profile.label)}</strong>${E(profile.username)}</div>`}<button id="help-button" type="button" class="quiet">Ayuda</button><button id="logout" type="button" class="btn secondary">Cerrar sesión</button></div></div></header>${demoSession?'<div class="demo-mode-note"><span><strong>Modo demo</strong> · Datos simulados.</span><button id="demo-account" type="button" class="quiet">Acceder con mi cuenta →</button></div>':''}<main id="main" class="main"><div class="workspace-title"><div><span class="eyebrow">ESPACIO DE CONSULTA</span><h1>Comprender para acompañar.</h1><p>Explora el aula, compara los datos y abre cada ficha.</p></div><span class="pill"><span class="dot"></span>En tu navegador</span></div>${hasDemo&&demoSession?`<section class="demo-banner" aria-label="Prueba de concepto"><div><strong>Ejemplo para explorar las fichas</strong><p id="demo-source">Pulsa «Cargar datos demo» para consultar los datos simulados.</p></div><button id="load-demo" class="btn secondary" type="button">Cargar datos demo</button></section>`:''}<details id="import-details" class="upload-area${demoSession?' hidden':''}" open><summary>${svg('file').replace('<svg ','<svg width="18" height="18" ')}Archivos de la consulta <span id="import-summary" class="subtle">Carga el archivo de datos</span></summary><div class="import-body"><div class="uploads">${upload('data','01','Abrir proyecto','Selecciona tu archivo .pbis o Excel. Comprobaremos el acceso antes de mostrar las fichas.')}</div><div class="import-bottom"><button id="show-reports" class="btn" type="button" disabled>Abrir consulta <span aria-hidden="true">→</span></button></div><p id="import-error" class="error" role="alert"></p>${demoSession?'':'<button id="change-access" class="quiet" type="button">Cambiar usuario o contraseña</button>'}<p id="import-status" class="status" role="status" aria-live="polite"></p>${demoSession?'':'<p class="subtle">Si el proyecto tiene registro de uso activado, se comunicarán el código de cuenta, DNI parcial cuando corresponda, centros y fechas de uso a la hoja privada del equipo PBIS. No se envían los datos del alumnado a ese registro.</p>'}</div></details><div class="results-tools"><div><span class="eyebrow">CONSULTA DEL AULA</span><h1>Vista de aula</h1></div>${demoSession?'':'<button id="change-files" class="btn secondary" type="button">Cambiar archivo</button>'}</div><nav class="tabs" role="tablist" aria-label="Consultas" aria-orientation="vertical"><button id="tab-group" class="tab" role="tab" aria-selected="true" aria-controls="report-content" disabled>${svg('classroom')}<span>Aula</span></button><button id="tab-roster" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('roster')}<span>Estudiantes</span></button><button id="tab-student" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('person')}<span>Ficha de estudiante</span></button><button id="tab-network" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('network')}<span>Red de relaciones</span></button></nav><div id="filters" class="filters hidden"></div><div id="report-content" role="tabpanel" aria-labelledby="tab-group">${empty()}</div><footer class="bottom"><span>PBiS · 0.14.0 · Los Excel permanecen en este navegador.</span><span>Las fichas orientan la conversación; la interpretación es profesional.</span></footer></main>`;
 if(canViewCenter()){document.querySelector('.tabs').classList.add('has-center');document.querySelector('.tabs').insertAdjacentHTML('afterbegin',`<button id="tab-center" class="tab" role="tab" aria-selected="false" aria-controls="report-content" tabindex="-1" disabled>${svg('school')}<span>Centro</span></button>`);}
 if(profile.role==='orientador'&&!demoSession){
   document.querySelector('.user-info').textContent='Equipo orientador';
@@ -464,6 +486,7 @@ sourceMode='files';if(document.getElementById('demo-source'))document.getElement
 const file=document.getElementById(`file-${kind}`).files[0];const ticket=++fileVersion[kind],session=generation,current=()=>ticket===fileVersion[kind]&&session===generation&&!!profile;cancelJobs(kind);books[kind]=null;const select=document.getElementById(`sheet-${kind}`);select.innerHTML='';select.disabled=true;invalidate(file?'Leyendo el archivo en este equipo…':'Carga el archivo de datos para continuar.');if(!file)return;
 try{
  if(!/\.(pbis|xlsx|xls)$/i.test(file.name))throw Error('Selecciona un archivo .pbis, .xlsx o .xls.');
+ if(file.size>20*1024*1024&&!/\.pbis$/i.test(file.name))throw Error('El Excel supera los 20 MB.');
  if(file.size>window.PbisProtected.MAX_BYTES)throw Error('El archivo supera los 100 MB admitidos.');
  const buffer=await file.arrayBuffer();if(!current())return;
  const prefix=String.fromCharCode(...new Uint8Array(buffer,0,Math.min(buffer.byteLength,64)));
@@ -536,34 +559,36 @@ function openPdfExport(mode='general'){
   if(!dataset||!profile||!canExportPdf()||!['center','group','student'].includes(view))return;
   if(view==='center'&&!canViewCenter())return;
   const P=window.PbisPdf,ticket=generation,selected=JSON.stringify(selection),selectedView=view;
-  const creatorDni=demoSession?'12345678Z':pdfAccountDni;
+  const exportSecret=window.PbisPdfCrypto.newPassword();
   const trigger=document.getElementById(mode==='students'?'export-pdf-students':'export-pdf');
   const dialog=document.createElement('dialog');dialog.id='pdf-dialog';dialog.className='pdf-dialog';
   const valid=()=>ticket===generation&&dataset&&canExportPdf()&&(view!=='center'||canViewCenter())&&view===selectedView&&JSON.stringify(selection)===selected&&dialog.isConnected;
-  const close=()=>{const input=dialog.querySelector('#pdf-dni');if(input)input.value='';dialog.close();dialog.remove();trigger?.focus();};
+  const close=()=>{const input=dialog.querySelector('#pdf-secret');if(input)input.value='';dialog.close();dialog.remove();trigger?.focus();};
   let report,network,relations=[];
   try{
     const mark=P.identity({demo:demoSession,role:profile.role,username:profile.username,accountName:protectedSession?.grant.accountType==='classroom'?protectedSession.grant.username:null,maskedDni:protectedSession?.grant.maskedDni,sessionCode:accessAudit?.sessionId||window.PbisFeedback.sessionSnapshot().sessionCode,protectedProject:!!protectedSession});
     report=P.model({view,mode,relationshipReach:view==='group'?'class':'school',selection,students:dataset.students,groups:dataset.groups,identity:mark,demo:demoSession});
-    dialog.innerHTML=`<h2 id="pdf-title">Descargar PDF</h2><p><strong>${E(report.type)}</strong><br>${E(report.title)}</p><p>${view==='center'?'Incluye el resumen del colegio y las comparativas.':view==='student'?'Incluye la ficha de este alumno.':mode==='students'?'Incluye una ficha por cada alumno de la clase.':'Incluye el resumen de la clase.'}</p><p class="pdf-identity">${E(mark.watermark?'Marca en todas las páginas: '+mark.watermark:'Identificación en todas las páginas: Equipo orientador')}</p>${network?'<label class="pdf-option"><input id="pdf-network" type="checkbox" checked> Incluir la red y su lista de relaciones</label>':''}<section class="pdf-password"><h3>Protegido con tu DNI</h3>${creatorDni?`<p>${demoSession?'En esta demo usa el DNI ficticio <strong>12345678Z</strong>.':'Para abrirlo se pedirá el DNI de tu cuenta, completo y con letra mayúscula.'}</p>`:'<label class="field">DNI de quien exporta<input id="pdf-dni" type="password" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="9" placeholder="8 cifras y letra" aria-describedby="pdf-password-help"></label>'}<p id="pdf-password-help" class="pdf-small"><strong>Para abrir el PDF: tu DNI completo con la letra en MAYÚSCULA, sin espacios ni guiones.</strong><br>El DNI no se envía ni se añade al contenido del PDF. Quien lo conozca podrá abrirlo.</p></section><p class="pdf-small">Este informe refleja el archivo y su periodo; requiere interpretación profesional. La copia permanecerá en tu equipo al cerrar sesión.</p>${window.PbisTerms.checkbox('pdf-terms','pdf')}<p id="pdf-status" role="status" aria-live="polite"></p><div class="pdf-actions"><button type="button" class="quiet" id="pdf-cancel">Cancelar</button><button type="button" class="btn" id="pdf-confirm">Descargar PDF</button></div>`;
+    dialog.innerHTML=`<h2 id="pdf-title">Descargar PDF</h2><p><strong>${E(report.type)}</strong><br>${E(report.title)}</p><p>${view==='center'?'Incluye el resumen del colegio y las comparativas.':view==='student'?'Incluye la ficha de este alumno.':mode==='students'?'Incluye una ficha por cada alumno de la clase.':'Incluye el resumen de la clase.'}</p><p class="pdf-identity">${E(mark.watermark?'Marca en todas las páginas: '+mark.watermark:'Identificación en todas las páginas: Equipo orientador')}</p>${network?'<label class="pdf-option"><input id="pdf-network" type="checkbox" checked> Incluir la red y su lista de relaciones</label>':''}<section class="pdf-password"><h3>Clave exclusiva del PDF</h3><label class="field">Clave de apertura<input id="pdf-secret" readonly autocomplete="off" type="password" value="${E(exportSecret)}"></label><button id="pdf-reveal" class="quiet" type="button">Mostrar</button><p class="pdf-small">Guárdala ahora. Para compartir el informe, entrega la clave por otro canal. Si se pierde, tendrás que generar otro PDF.</p><label><input id="pdf-saved" type="checkbox"> He guardado la clave.</label></section><p class="pdf-small">Este informe refleja el archivo y su periodo; requiere interpretación profesional. La copia permanecerá en tu equipo al cerrar sesión.</p>${window.PbisTerms.checkbox('pdf-terms','pdf')}<p id="pdf-status" role="status" aria-live="polite"></p><div class="pdf-actions"><button type="button" class="quiet" id="pdf-cancel">Cancelar</button><button type="button" class="btn" id="pdf-confirm">Descargar PDF</button></div>`;
   }catch(error){dialog.innerHTML=`<h2 id="pdf-title">No se puede preparar el PDF</h2><p role="alert">${E(error.message)}</p><button class="btn" id="pdf-cancel">Volver a la ficha</button>`;}
   dialog.setAttribute('aria-labelledby','pdf-title');document.body.append(dialog);dialog.showModal();
   dialog.querySelector('#pdf-cancel').onclick=close;dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
   const button=dialog.querySelector('#pdf-confirm');if(!button)return;
+  dialog.querySelector('#pdf-reveal').onclick=function(){const field=dialog.querySelector('#pdf-secret');const show=field.type==='password';field.type=show?'text':'password';this.textContent=show?'Ocultar':'Mostrar';};
+  let downloaded=false;
   button.onclick=async()=>{
-    if(!valid())return close();
+    if(!valid()||downloaded)return close();
     const status=dialog.querySelector('#pdf-status');let password;
     if(!window.PbisTerms.check('pdf-terms')){status.textContent='Confirma la custodia y el uso autorizado del informe antes de descargarlo.';return;}
-    try{password=window.PbisPdfCrypto.normalizeDni(creatorDni||dialog.querySelector('#pdf-dni')?.value);}
-    catch(error){status.setAttribute('role','alert');status.textContent=error.message;dialog.querySelector('#pdf-dni')?.focus();return;}
-    button.disabled=true;dialog.querySelector('#pdf-network')?.setAttribute('disabled','');dialog.querySelector('#pdf-dni')?.setAttribute('disabled','');
+    if(!dialog.querySelector('#pdf-saved').checked){status.textContent='Guarda la clave antes de descargar el PDF.';dialog.querySelector('#pdf-saved').focus();return;}
+    password=exportSecret;
+    button.disabled=true;dialog.querySelector('#pdf-network')?.setAttribute('disabled','');
     status.textContent='Preparando y protegiendo el PDF…';status.removeAttribute('role');status.setAttribute('role','status');
     try{
       const include=network&&dialog.querySelector('#pdf-network').checked;
       const doc=await P.generate(report,{network:include?network:null,relations:include?relations:[],password,current:valid});
-      if(!valid())return;P.download(doc,report.filename);dialog.querySelector('#pdf-terms').checked=false;status.textContent=demoSession?'PDF protegido preparado. En esta demo se abre con el DNI ficticio 12345678Z.':'PDF protegido preparado. Para abrirlo, introduce tu DNI completo con la letra en mayúscula, sin espacios ni guiones.';button.textContent='Descargar de nuevo';
+      if(!valid())return;P.download(doc,report.filename);dialog.querySelector('#pdf-terms').checked=false;downloaded=true;status.textContent='PDF protegido preparado. Utiliza la clave que has guardado para abrirlo.';button.textContent='Volver a la ficha';
     }catch(error){if(valid()){status.setAttribute('role','alert');status.textContent=error.message+' Puedes reintentarlo.';}}
-    finally{password='';if(valid()){button.disabled=false;dialog.querySelector('#pdf-network')?.removeAttribute('disabled');const input=dialog.querySelector('#pdf-dni');if(input){input.value='';input.removeAttribute('disabled');}}}
+    finally{password='';if(valid()){button.disabled=false;dialog.querySelector('#pdf-network')?.removeAttribute('disabled');}}
   };
 }
 function appFeedbackButton(section){
@@ -943,30 +968,29 @@ function resultClick(event){
  if(!Object.hasOwn(window.PbisConsultationUI.labels,key))return;
  resultFilter={key,scope,reach:scope==='center'?'school':'class'};changeView('roster');focusReportHeading();
 }
-for(const event of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(event,()=>{lastActivity=Date.now();},{passive:true});
-async function checkInactivity(){
-  if(!profile||closing)return;
-  const idle=Date.now()-lastActivity;
-  if(idle>15*60*1000){
-    if(!demoSession&&hasSessionReviews()){
-      if(draftCount()){
-        if(!document.getElementById('review-incomplete-open')){
-          closeStatus('Hay opiniones sin terminar. La consulta no se ha cerrado para evitar perderlas. Complétalas o descártalas antes de enviar.');
-          const review=document.createElement('button');review.id='review-incomplete-open';review.type='button';review.className='quiet';review.textContent='Revisar lo pendiente';review.onclick=()=>showReviewPreview();document.getElementById('close-status').append(review);
-        }
-        return;
-      }
-      // A timeout must not discard feedback. Only the provider acknowledgement
-      // permits closeWithReviews to retire this session; failures retain it.
-      return closeWithReviews();
-    }
-    finish('La consulta ha caducado tras 15 minutos sin actividad. Vuelve a entrar para continuar.');return;
-  }
-  if(idle>13*60*1000&&!demoSession&&hasSessionReviews()&&!document.getElementById('continue-session')){
-    closeStatus('En menos de 2 minutos se intentarán enviar las valoraciones añadidas al equipo PBIS por Formspree y cerrar la sesión. Puedes revisarlas o continuar la consulta. Si el envío falla o quedan borradores, no se borrarán.');
-    const button=document.createElement('button');button.id='continue-session';button.type='button';button.className='quiet';button.textContent='Continuar consulta';button.onclick=()=>{lastActivity=Date.now();document.getElementById('close-status')?.remove();};document.getElementById('close-status').append(button);
-  }
+const IDLE_MS=15*60*1000;
+for(const event of ['pointerdown','keydown','wheel','touchstart','click'])document.addEventListener(event,e=>{
+ if(profile&&Date.now()-lastActivity>=IDLE_MS){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();checkInactivity();return;}
+ if(event!=='click')lastActivity=Date.now();
+},{capture:true});
+function checkInactivity(){
+ if(!profile)return;
+ const idle=Date.now()-lastActivity;
+ if(idle>=IDLE_MS){
+  let batch=null,detail='';
+  try{
+   if(!demoSession&&draftCount())detail=' Se han descartado los borradores sin terminar.';
+   if(!demoSession&&closing)detail+=' No se ha confirmado el envío en curso.';
+   else if(!demoSession&&reviewCount())batch=reviewBatch();
+  }catch{detail+=' No se pudo preparar el envío.';}
+  return finish('La consulta ha caducado tras 15 minutos sin actividad. Vuelve a entrar para continuar.'+detail,'login',batch);
+ }
+ if(idle>13*60*1000&&!demoSession&&!closing&&!document.getElementById('continue-session')){
+  closeStatus('La sesión se cerrará en menos de 2 minutos. Se intentará enviar lo añadido. Se descartarán los borradores y los envíos sin confirmar.');
+  const button=document.createElement('button');button.id='continue-session';button.type='button';button.className='quiet';button.textContent='Continuar consulta';button.onclick=()=>{lastActivity=Date.now();document.getElementById('close-status')?.remove();};document.getElementById('close-status').append(button);
+ }
 }
+window.addEventListener('focus',checkInactivity);
 setInterval(checkInactivity,5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkInactivity();});
 window.addEventListener('online',()=>{for(const audit of auditSessions)audit.flush();});

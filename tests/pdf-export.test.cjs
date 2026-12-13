@@ -29,14 +29,14 @@ test('class general PDF and student bundle differ; bundle reuses individual mode
  const classRel=general.sections.find(s=>s.title==='Relaciones de amistad y negativas'),schoolRel=PDF.model({view:'group',relationshipReach:'school',selection,...data,identity:orient}).sections.find(s=>s.title==='Relaciones de amistad y negativas');assert.equal(classRel.scope,'Dentro de su clase');assert.notEqual(schoolRel.cards[0].answer,classRel.cards[0].answer);
 });
 test('teacher PDF consumes only its decrypted compartment and never invents school averages',async()=>{
- const aulas=P.classes(data),built=await P.build({data,center:'Centro 4826',accounts:[{username:'orientacion',password:'FRJ508'},{username:'12345678Z',password:'Toro05Leon',allowed:[aulas[0].key]}]});const opened=await P.open(built.text,'12345678Z','Toro05Leon');
+ const aulas=P.classes(data),built=await P.build({data,center:'Centro 4826',accounts:[{username:'orientacion',password:'Clave de prueba con datos de ejemplo'},{username:'12345678Z',password:'ABCDX-FGHJK-LMNPQ-RSTUV-WXYZ2',allowed:[aulas[0].key]}]});const opened=await P.open(built.text,'12345678Z','ABCDX-FGHJK-LMNPQ-RSTUV-WXYZ2');
  const identity=PDF.identity({role:'tutor',protectedProject:true,maskedDni:opened.grant.maskedDni,sessionCode:'session1'}),m=PDF.model({view:'student',selection,...opened.data,identity});assert.equal(m.sections.find(x=>x.title==='Relaciones de amistad y negativas').cards[0].answer,String(data.students[0].amistad_recibida_n));assert.ok(!JSON.stringify(m).includes('Bruno'));
  const group=PDF.model({view:'group',selection,...opened.data,identity});assert.ok(group.sections.find(s=>s.title==='Resumen de la clase').cards.every(c=>!c.detail.includes('colegio')));const bundle=PDF.model({view:'group',mode:'students',selection,...opened.data,identity});assert.equal(bundle.students.length,3);assert.ok(!JSON.stringify(bundle).includes('Bruno'));
  assert.throws(()=>PDF.model({view:'center',selection,...opened.data,identity}),/centro completo/);assert.throws(()=>PDF.model({view:'student',selection:{...selection,student:'S4'},...opened.data,identity}),/autorizada/);
 });
 test('PDF renderer ignores networks, retains encryption delegation and cancels stale exports',async()=>{
  const previous=global.window;let protectedCount=0;
- global.window={jspdf:require('../vendor/jspdf.umd.min.js'),PbisPdfCrypto:{normalizeDni:value=>{assert.equal(value,'test-password');return value;},protect:async(bytes,password,{current})=>{assert.equal(password,'test-password');assert.equal(current(),true);assert.ok(Buffer.from(bytes).subarray(0,4).equals(Buffer.from('%PDF')));protectedCount++;return new Blob([bytes],{type:'application/pdf'});}}};
+ global.window={jspdf:require('../vendor/jspdf.umd.min.js'),PbisPdfCrypto:{checkPassword:value=>{assert.equal(value,'test-password');return value;},protect:async(bytes,password,{current})=>{assert.equal(password,'test-password');assert.equal(current(),true);assert.ok(Buffer.from(bytes).subarray(0,4).equals(Buffer.from('%PDF')));protectedCount++;return new Blob([bytes],{type:'application/pdf'});}}};
  try{
   const report=PDF.model({view:'group',mode:'students',selection,...data,identity:orient});
   const network={get source(){throw Error('A removed network must never be rasterized');}};
@@ -80,7 +80,7 @@ test('PDF omits optional integration pages without data and retains valid zeros'
 test('empty centre, class and student PDFs have no result sections; zeros and partial answers survive',async()=>{
  const fixture=require('./empty-cards-fixture.cjs'),choice={center:'Centro de prueba',course:'1.º ESO',group:'A',student:'PRUEBA1'};
  const previous=global.window;
- global.window={jspdf:require('../vendor/jspdf.umd.min.js'),PbisPdfCrypto:{normalizeDni:v=>v,protect:async bytes=>new Blob([bytes],{type:'application/pdf'})}};
+ global.window={jspdf:require('../vendor/jspdf.umd.min.js'),PbisPdfCrypto:{checkPassword:v=>v,protect:async bytes=>new Blob([bytes],{type:'application/pdf'})}};
  try{
   for(const kind of ['empty','zero','partial'])for(const view of ['center','group','student']){
    const input=fixture.data(kind),before=JSON.stringify(input);
@@ -119,7 +119,7 @@ test('short centre charts share pages without losing sections or overflowing lar
   document=new jsPDF(...args);texts=[];const text=document.text.bind(document);
   document.text=(value,x,y,...rest)=>{texts.push({value:Array.isArray(value)?value.join(' '):String(value),y});return text(value,x,y,...rest);};
   return document;
- }},PbisPdfCrypto:{normalizeDni:v=>v,protect:async bytes=>new Blob([bytes],{type:'application/pdf'})}};
+ }},PbisPdfCrypto:{checkPassword:v=>v,protect:async bytes=>new Blob([bytes],{type:'application/pdf'})}};
  try{
   const report=PDF.model({view:'center',selection,...data,identity:orient});
   await PDF.generate(report,{password:'test'});

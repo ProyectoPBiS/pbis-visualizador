@@ -1,8 +1,8 @@
-# Guía de PBiS · 0.13.0
+# Guía de PBiS · 0.14.0
 
 ## Entrar
 
-Desde la portada pulsa **Tu área privada**. Introduce usuario y contraseña y abre el Excel o proyecto `.pbis`. Los proyectos cifrados comprueban las aulas autorizadas antes de mostrar las fichas. El archivo original no se modifica.
+Pulsa **Tu área privada**. Elige **Tutor** para abrir el .pbis original con la cuenta de tu aula, o **Coordinador PBiS** para consultar el archivo del centro o preparar accesos. Las claves entregadas siguen siendo válidas en los archivos para los que se generaron.
 
 Para explorar, pulsa el botón de demo bajo el acceso. El ejemplo se abre directamente con datos simulados, sin contraseña ni carga manual.
 
@@ -29,17 +29,17 @@ En la lista, **menciones recibidas** cuenta quiénes nombran a ese estudiante; *
 
 En la red del aula solo aparecen parejas con una buena relación mutua o una mala relación mutua, con una línea por pareja. Las relaciones unilaterales y las que combinan buena y mala relación no se dibujan. El verde indica buena relación y el rojo mala relación; el grosor representa la media de las dos intensidades. El color de los estudiantes identifica comunidades. La red individual conserva todas las relaciones disponibles y sus flechas. Los indicadores no cambian.
 
-Cada bloque —Centro, Aula, Estudiantes y Red— ofrece un único botón discreto **Opinar**, sin repetirlo en sus tarjetas. Puedes votar del 1 al 5, proponer una mejora o describir un fallo. Pulsa **Añadir a esta sesión**: todas las aportaciones se reúnen en un único correo al cerrar sesión. Antes de enviarlo se muestra un resumen. Es opcional y se refiere a la herramienta, no a los estudiantes. La demo permite practicar sin enviar nada.
+**Opinar** permite valorar la aplicación. Revisa las aportaciones antes de enviarlas. Tras 15 minutos sin actividad se intenta enviar lo que ya hayas añadido y se cierra la consulta. Se descartan los borradores. En la demo no se envían opiniones.
 
 ## PDF y cierre
 
-Se conserva el PDF de la vista actual, sujeto al permiso del perfil, protegido con el DNI indicado y con marca de agua. No se generan varias fichas a la vez.
+Si tu perfil tiene permiso, pulsa **Descargar PDF**, guarda la clave exclusiva del informe, confirma su custodia y descarga el archivo. Los PDF anteriores conservan la contraseña que tenían al generarse.
 
 Pulsa **Cerrar sesión** al terminar. El logotipo cierra la sesión y vuelve a la portada. No se guardan consultas de forma persistente en el navegador. El registro de accesos, si está activado, necesita conexión.
 
 ## Portada y trabajo sin conexión
 
-«Tu área privada» abre la pantalla de acceso. Para probar, el botón «¿Quieres ver cómo funciona? Pulsa aquí» abre directamente los datos simulados. Bajo el acceso puedes desplegar «¿Quieres trabajar sin conexión?» y descargar la aplicación para Windows, Mac o Linux. Extrae la carpeta y abre index.html.
+En el acceso, abre **¿Quieres trabajar sin conexión?** para descargar la aplicación. Extrae el ZIP y abre index.html o PBIS.html. Al abrir cada copia puedes comprobar la versión o seguir sin conexión. Puedes volver a pulsar **Buscar actualizaciones**. Si hay una edición posterior, descarga el ZIP universal y extráelo en otra carpeta. No sobrescribas tus proyectos ni sus credenciales.
 
 El formulario de la portada envía consultas al equipo PBIS mediante Formspree y necesita conexión. Solo se envía al pulsar «Enviar mensaje». Si falla, conserva el texto durante esa visita para reintentarlo; no cierres la página sin copiar un mensaje pendiente.
 

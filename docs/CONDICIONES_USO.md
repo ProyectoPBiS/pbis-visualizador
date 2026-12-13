@@ -24,13 +24,13 @@ Quien administra un proyecto debe revisar las aulas y los permisos de cada cuent
 
 Los PDF y demás copias descargadas permanecen en el equipo después de cerrar sesión. Deben custodiarse, compartirse exclusivamente con personas autorizadas y eliminarse conforme a las instrucciones del centro. No deben publicarse informes, capturas ni redes que permitan identificar estudiantes.
 
-El cifrado y las marcas de agua no impiden todas las copias ni acreditan quién utiliza físicamente una cuenta. Quien conoce el DNI utilizado como contraseña puede abrir el PDF correspondiente.
+El cifrado y las marcas de agua no impiden todas las copias ni acreditan quién usa una cuenta. Custodia la clave exclusiva de cada PDF y compártela por un canal separado. El Word de cada aula contiene un acceso legible y debe entregarse solo a su destinatario.
 
 ## 5. Tratamiento y comunicaciones
 
-El archivo se procesa en el navegador para mostrar las fichas. Las opiniones opcionales sobre la aplicación se reúnen para enviarlas al equipo PBIS mediante Formspree al cerrar sesión, con revisión previa, o tras 15 minutos sin actividad. Incluyen cuenta, rol, apartado, voto y comentario, fecha, sesión y versión; no adjuntan información educativa ni contraseñas. La aplicación no recoge justificaciones de no participación. Las anotaciones vinculadas a alumnos y aulas permanecen solo en la memoria de esta sesión: no se envían ni se incluyen en el JSON de opiniones y se eliminan al cerrar sesión. No deben incluirse nombres ni información personal adicional de estudiantes en los comentarios. La demo no envía opiniones.
+El archivo se procesa en el navegador. Las opiniones añadidas se agrupan para enviarlas por Formspree al equipo PBiS. Puedes revisarlas al cerrar. Tras 15 minutos sin actividad se intenta el envío y se retiran los datos aunque no haya conexión. Los borradores se descartan. Las opiniones incluyen cuenta, rol, sección, voto, texto, sesión, fecha y versión. No incluyas información personal del alumnado. La demo no envía opiniones.
 
-Cuando el registro de accesos está activado, se comunican metadatos de la cuenta, centros, archivo y sesión al registro privado configurado. No se envían contraseñas ni respuestas del alumnado a ese registro. Cerrar la pestaña puede perder información pendiente de envío; no elimina las copias descargadas ni los registros externos. La información sobre privacidad detalla estos flujos.
+Con registro de accesos se comunican metadatos de cuenta, centros, proyecto y sesión a una hoja privada. La versión actual omite el nombre del archivo y las contraseñas. Los eventos sin confirmar se pueden perder al cerrar. Las descargas y registros externos permanecen. La comprobación de actualizaciones en la copia local solo contacta con GitHub Pages cuando la solicitas.
 
 ## 6. Responsabilidades y límites
 
@@ -46,4 +46,4 @@ Las confirmaciones se utilizan durante la sesión y no se conservan como registr
 
 ## 8. Contacto
 
-Para consultas sobre el funcionamiento de la herramienta: Equipo PBIS · pbis_usuario@outlook.es. Las solicitudes sobre los datos del centro deben dirigirse al responsable indicado en su información de protección de datos. No adjuntes expedientes ni información identificativa de estudiantes a una consulta de soporte.
+Para consultas sobre el funcionamiento de la herramienta: Equipo PBIS · soportepbis@gmail.com. Las solicitudes sobre los datos del centro deben dirigirse al responsable indicado en su información de protección de datos. No adjuntes expedientes ni información identificativa de estudiantes a una consulta de soporte.

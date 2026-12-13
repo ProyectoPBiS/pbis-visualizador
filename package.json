@@ -1,6 +1,6 @@
 {
   "name": "pbis-piloto",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "description": "Fichas sociométricas para centros de enseñanza: piloto con datos sintéticos.",
   "engines": {
@@ -11,6 +11,7 @@
     "test": "node tools/run-tests.mjs",
     "test:e2e": "node tests/e2e/smoke.mjs",
     "validate:data": "node tools/validate-data.mjs",
+    "check:private": "node tools/check-private-files.mjs",
     "verify:release": "node tools/verify-release.mjs",
     "check": "node tools/check.mjs",
     "start": "node tools/serve.mjs"

@@ -33,7 +33,7 @@ mobileMenu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{mobi
 /* ---------- FAQ ---------- */
 const faqs = [
   ["¿Qué es el PBiS?","PBiS es un proyecto de transferencia de conocimiento que ayuda a los centros a mejorar el clima de convivencia y a detectar de forma temprana situaciones de riesgo relacional. Se basa en un cuestionario breve y no intrusivo sobre las relaciones del aula, y ofrece resultados casi inmediatos."],
-  ["¿Qué hago si mi centro quiere participar?","Escríbenos a través del <a href='#contacto'>formulario de contacto</a>. Tu consulta llega al equipo PBIS en pbis_usuario@outlook.es."],
+  ["¿Qué hago si mi centro quiere participar?","Escríbenos a través del <a href='#contacto'>formulario de contacto</a>. Tu consulta llega al equipo PBIS en soportepbis@gmail.com."],
   ["¿Cuándo va a tener lugar este proyecto?","En los cursos académicos 2026-2027 y 2027-2028."],
   ["¿Cuánto tiempo tarda un estudiante en realizar el cuestionario?","Alrededor de 15 minutos."],
   ["¿Qué se necesita para hacer el cuestionario?","Un dispositivo electrónico, preferiblemente ordenador, y acceso a internet para entrar en la web. También puede responderse desde una tablet o un teléfono móvil."],

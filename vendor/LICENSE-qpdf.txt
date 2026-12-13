@@ -1,9 +1,29 @@
 qpdf browser encryption component
 
-@neslinesli93/qpdf-wasm 0.3.0; npm declares ISC.
-Source: https://github.com/neslinesli93/qpdf-wasm
-QPDF 12.2.0: https://github.com/qpdf/qpdf (Apache-2.0)
-The wrapper and WASM files are unmodified. Original notices follow.
+@soulehshaikh99/qpdf-wasm 0.4.1 (ISC)
+Source: https://github.com/soulehshaikh99/qpdf-wasm
+QPDF 12.4.2: https://github.com/qpdf/qpdf (Apache-2.0)
+The wrapper and WASM files are unmodified.
+
+ISC License
+
+Copyright (c) 2026 Tommaso Pifferi
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+
+
+Original third-party notices
+
 
 
 --- LICENSE-qpdf.txt ---

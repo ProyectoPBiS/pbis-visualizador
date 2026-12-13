@@ -51,7 +51,7 @@ function validateEvent_(body){
 function writeSession_(sheet,eventRow){
  const r=eventRow,key=key_(r[1],r[2],r[3])+'|'+r[6],rows=rows_(sheet),index=rows.findIndex(x=>x[0]===key);
  const value=index<0?[key,r[1],r[2],r[3],r[4],r[5],r[6],r[7],'','','','','','','Sin cierre confirmado',r[11]||'',r[12]||'protected',r[13]||'']:rows[index];
- value[15]=r[11]||'';value[16]=r[12]||'protected';value[17]=r[13]||'';
+ value[7]='No enviado';value[15]=r[11]||'';value[16]=r[12]||'protected';value[17]=r[13]||'';
  if(r[8]==='open'&&(!value[9]||r[10]<value[9])){value[8]=r[9];value[9]=r[10];}
  if(!value[11]||r[10]>value[11]){value[10]=r[9];value[11]=r[10];}
  if(r[8]==='close'){value[12]=r[9];value[13]=r[10];value[14]='Cierre confirmado';}
@@ -62,11 +62,11 @@ function receivePbisEvent_(body){
  try{const book=book_(),auth=ensureSheet_(book,'Autorizaciones',PBIS_HEADERS.auth),a=rows_(auth).find(r=>r[0]===key_(e.projectId,e.revision,e.userCode));
   if(!a||safe_(a[7])!==safe_(hash_(body.token)))throw Error('Acceso al registro no autorizado.');
   const mode=a[9]||'protected',centers=e.centers||(a[8]?[a[8]]:[]);if(mode==='excel'&&(e.schema!=='pbis.access.v2'||!centers.length))throw Error('Falta el centro consultado.');if(mode==='protected'&&a[8]&&(centers.length!==1||centers[0]!==a[8]))throw Error('El centro no coincide con el proyecto registrado.');
-  const events=ensureSheet_(book,'Eventos',PBIS_HEADERS.events),sessions=ensureSheet_(book,'Sesiones',PBIS_HEADERS.sessions),existing=rows_(events),old=existing.find(r=>r[0]===e.eventId);if(old){old[11]=old[11]||'';old[12]=old[12]||'protected';old[13]=old[13]||(a[4]==='orientador'?'orientacion':a[3]);}
-  let row=[e.eventId,e.projectId,e.revision,e.userCode,a[5],a[6],e.sessionId,safe_(e.fileName),e.type,e.clientTime,new Date().toISOString(),safe_(centers.join(' | ')),mode,a[4]==='orientador'?'orientacion':classroomLabel_(a[6])?a[6].slice(7):a[3]];
+  const events=ensureSheet_(book,'Eventos',PBIS_HEADERS.events),sessions=ensureSheet_(book,'Sesiones',PBIS_HEADERS.sessions),existing=rows_(events),old=existing.find(r=>r[0]===e.eventId);if(old){old[7]='No enviado';old[11]=old[11]||'';old[12]=old[12]||'protected';old[13]=old[13]||(a[4]==='orientador'?'orientacion':a[3]);}
+  let row=[e.eventId,e.projectId,e.revision,e.userCode,a[5],a[6],e.sessionId,'No enviado',e.type,e.clientTime,new Date().toISOString(),safe_(centers.join(' | ')),mode,a[4]==='orientador'?'orientacion':classroomLabel_(a[6])?a[6].slice(7):a[3]];
 
   if(old){if(JSON.stringify([...old.slice(0,10),...old.slice(11)])!==JSON.stringify([...row.slice(0,10),...row.slice(11)]))throw Error('Identificador de evento repetido con otro contenido.');row=old;}
-  else{const previousSession=rows_(sessions).find(r=>r[0]===key_(e.projectId,e.revision,e.userCode)+'|'+e.sessionId);if(previousSession&&(previousSession[7]!==row[7]||(previousSession[15]||'')!==row[11]||(previousSession[16]||'protected')!==row[12]))throw Error('Los datos de la consulta han cambiado: abre una sesión nueva.');const today=row[10].slice(0,10);if(existing.filter(r=>r[3]===e.userCode&&String(r[10]).startsWith(today)).length>=500)throw Error('Límite diario de esta cuenta alcanzado.');append_(events,row);}
+  else{const previousSession=rows_(sessions).find(r=>r[0]===key_(e.projectId,e.revision,e.userCode)+'|'+e.sessionId);if(previousSession&&((previousSession[15]||'')!==row[11]||(previousSession[16]||'protected')!==row[12]))throw Error('Los datos de la consulta han cambiado: abre una sesión nueva.');const today=row[10].slice(0,10);if(existing.filter(r=>r[3]===e.userCode&&String(r[10]).startsWith(today)).length>=500)throw Error('Límite diario de esta cuenta alcanzado.');append_(events,row);}
   // Re-run on identical retry: repairs a session summary if its first write failed.
   writeSession_(sessions,row);return {ok:true,eventId:e.eventId,receivedAt:row[10]};
  }finally{lock.releaseLock();}

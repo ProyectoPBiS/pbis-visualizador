@@ -24,18 +24,22 @@ export function verifyRelease(directory=root){
   if(checks!==manifest.files.map(file=>file.sha256+'  '+file.name).join('\n')+'\n')throw new Error('SHA256SUMS no coincide con el manifiesto.');
   const packageVersion=JSON.parse(read('package.json')).version;
   if(manifest.version!==packageVersion)throw new Error('Versión de descarga desactualizada.');
-  const zipAllowed=['PBIS.html','index.html','condiciones.html','CONDICIONES_USO.md','EMPIEZA-AQUI.txt','GUIA.md','PROYECTOS_PROTEGIDOS.md','REGISTRO_ACCESOS.md','PROMPTS_ADMINISTRACION_PROYECTOS.md','OPINIONES.md','PRIVACIDAD.md','FEEDBACK_DATOS.md','tools/importar_feedback.py','METODOLOGIA.md','COMPROBACIONES.md','AUDITORIA.md','PROMPTS.md','PROMPT_RED_CLASE.md','COMPONENTES.txt','LICENSE-SheetJS.txt','LICENSE-jsPDF.txt','LICENSE-qpdf.txt','EXPORTACION_PDF.md','PROMPT_EXPORTACION_PDF.md'].map(name=>'PBIS/'+name).sort();
-  zipAllowed.push('PBIS/metodologia.html','PBIS/privacidad.html','PBIS/cookies.html','PBIS/guia.html','PBIS/LICENSE-d3.txt','PBIS/LICENSE-space-grotesk.txt','PBIS/PROMPTS_ACCESOS_POR_AULA.md','PBIS/VALIDACION_ACCESOS_POR_AULA.md');zipAllowed.sort();
+  const zipAllowed=['PBIS.html','index.html','condiciones.html','CONDICIONES_USO.md','EMPIEZA-AQUI.txt','GUIA.md','PROYECTOS_PROTEGIDOS.md','REGISTRO_ACCESOS.md','OPINIONES.md','PRIVACIDAD.md','METODOLOGIA.md','COMPONENTES.txt','LICENSE-SheetJS.txt','LICENSE-jsPDF.txt','LICENSE-qpdf.txt','EXPORTACION_PDF.md'].map(name=>'PBIS/'+name).sort();
+  zipAllowed.push('PBIS/metodologia.html','PBIS/privacidad.html','PBIS/cookies.html','PBIS/guia.html','PBIS/LICENSE-d3.txt','PBIS/LICENSE-space-grotesk.txt');zipAllowed.sort();
   for(const file of manifest.files){
     const bytes=read('site/downloads/'+file.name);
     if(bytes.length!==file.size||sha(bytes)!==file.sha256)throw new Error('Descarga alterada: '+file.name);
     if(file.name.endsWith('.zip')){
       const entries=zipEntries(bytes);
       if(JSON.stringify([...entries.keys()].sort())!==JSON.stringify(zipAllowed))throw new Error('Contenido ZIP no previsto.');
-      if(!entries.get('PBIS/PBIS.html').equals(read('release/PBIS.html')))throw new Error('Visualizador sin sincronizar.');
+      for(const entry of ['index.html','PBIS.html']){
+        const html=entries.get('PBIS/'+entry);
+        if(!html.equals(read('release/'+entry)))throw new Error('Descarga sin sincronizar: '+entry);
+        if(!html.includes('pbis-updates')||!html.includes("const current='"+manifest.version+"'"))throw new Error('Comprobación de versión ausente o desactualizada: '+entry);
+      }
     }
   }
-  const allowed=new Set(['.nojekyll','cookies.html','condiciones.html','index.html','PBIS.html','DEMO.html','demo-data.json','site.css','site.js','assets/ficha-grupo-ejemplo.png','guia.html','proyectos-protegidos.html','prompts-proyectos.html','privacidad.html','metodologia.html','opiniones.html','feedback-datos.html','auditoria.html','prompts.html','downloads/manifest.json','downloads/SHA256SUMS.txt',...names.map(name=>'downloads/'+name)]);
+  const allowed=new Set(['_headers','.nojekyll','cookies.html','condiciones.html','index.html','PBIS.html','DEMO.html','demo-data.json','site.css','site.js','assets/ficha-grupo-ejemplo.png','guia.html','proyectos-protegidos.html','prompts-proyectos.html','privacidad.html','metodologia.html','opiniones.html','feedback-datos.html','auditoria.html','prompts.html','downloads/manifest.json','downloads/SHA256SUMS.txt',...names.map(name=>'downloads/'+name)]);
   const workers=JSON.parse(read('site/worker-assets.json'));
   if(JSON.stringify(Object.keys(workers).sort())!==JSON.stringify(['parser','pdf']))throw Error('Recursos de aplicación no previstos.');
   allowed.add('worker-assets.json');

@@ -24,8 +24,8 @@
  function accounts(rows,canExportPdf,{orientationPassword='',orientationUsername='orientacion',previous=null}={}){
   if(!Array.isArray(rows)||!rows.length)throw Error('Selecciona al menos un aula para generar sus accesos.');
   if(typeof canExportPdf!=='boolean')throw Error('Revisa la opción de descarga PDF.');
-  const retaining=!!previous?.accounts?.some(a=>a.username==='orientacion');
-  if(!retaining&&!P.validPassword(orientationPassword,'orientador'))throw Error('Vuelve a entrar con tu cuenta de orientación antes de generar el proyecto.');
+  const retaining=!orientationPassword&&previous?.schema===P.SCHEMA&&!!previous.accounts?.some(a=>a.username==='orientacion');
+  if(!retaining&&!P.validPassword(orientationPassword,'orientador'))throw Error('Elige una clave de coordinación de 15 a 100 caracteres con al menos cinco caracteres distintos.');
   const seen=new Set(),used=new Set(orientationPassword?[orientationPassword]:[]);
   const password=()=>{let pass;do{pass=P.password();}while(used.has(pass));used.add(pass);return pass;};
   const result=[{username:'orientacion',password:retaining?'':orientationPassword,...(!retaining?{coordinatorUsername:orientationUsername}:{}),accountType:'classroom',canExportPdf}];
@@ -45,10 +45,11 @@
   const row=(values,heading=false)=>`<w:tr><w:trPr><w:cantSplit/>${heading?'<w:tblHeader/>':''}</w:trPr>${values.map((value,i)=>`<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/>${heading?'<w:shd w:fill="F1EAE2"/>':''}<w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="60" w:after="60"/></w:pPr>${run(value,heading?'<w:b/>':i===1||i===2?'<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="19"/>':'')}</w:p></w:tc>`).join('')}</w:tr>`;
   // Only classroom credentials are part of this document, never orientation.
   const teachers=accounts.filter(a=>a.username!=='orientacion'&&a.role!=='orientador');
+  if(teachers.length!==1)throw Error('Solo se puede preparar un acceso por documento.');
   const table=`<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="DED6CC"/><w:bottom w:val="single" w:sz="4" w:color="DED6CC"/><w:insideH w:val="single" w:sz="4" w:color="DED6CC"/></w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${row(['Aula','Usuario','Contraseña','Descargar PDF'],true)}${teachers.map(a=>row([a.allowed.map(k=>{const c=JSON.parse(k);return c[1]+' · Aula '+c[2];}).join(' / '),a.username,a.password,a.canExportPdf?'Sí':'No'])).join('')}</w:tbl>`;
   const header='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const code=pairingCode(projectId);
-  const body=para('Accesos de PBiS','Title')+para(center+' · Versión '+revision+(code?' · '+code:''),'Subtitle')+para('Entrega a cada docente el acceso de su aula. Guarda este documento separado del archivo .pbis.')+para('Para entrar, abre PBiS, introduce tu usuario y contraseña y carga el archivo .pbis de esta versión. Respeta las mayúsculas y minúsculas de la contraseña.')+table+para('Al generar otra versión se renuevan las contraseñas de las aulas. Las copias anteriores conservan sus propios accesos.','Note');
+  const body=para('Accesos de PBiS','Title')+para(center+' · Versión '+revision+(code?' · '+code:''),'Subtitle')+para('Este acceso es privado. Guarda este documento separado del archivo .pbis.')+para('Para entrar, abre PBiS, introduce tu usuario y contraseña y carga el archivo .pbis de esta versión. Respeta las mayúsculas y minúsculas de la contraseña.')+table+para('Al generar otra versión se renuevan las contraseñas de las aulas. Las copias anteriores conservan sus propios accesos.','Note');
   return zip([
    {name:'[Content_Types].xml',text:header+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
    {name:'_rels/.rels',text:header+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
@@ -74,8 +75,13 @@
  }
  function bundle(result,center,accounts){
   const code=pairingCode(result.projectId),base='PBIS_'+(compact(center).slice(0,50)||'CENTRO')+(code?'_'+code:'')+'_v'+result.revision;
-  const files=[{name:base+'.pbis',text:result.text},{name:base+'_ACCESOS.docx',bytes:credentialsDocx({...result,center,accounts})}];
-  return {name:base+'.zip',bytes:zip(files),files};
+  const teachers=accounts.filter(a=>a.username!=='orientacion'&&a.role!=='orientador');
+  const files=[{name:base+'.pbis',text:result.text}];
+  for(const account of teachers){
+   files.push({name:'PBIS_'+code+'_v'+result.revision+'_'+P.normalizeUser(account.username)+'_ACCESO.docx',username:account.username,
+    bytes:credentialsDocx({center,revision:result.revision,projectId:result.projectId,accounts:[account]})});
+  }
+  return {files};
  }
  return Object.freeze({courseCode,plan,accounts,credentialsDocx,zip,bundle});
 });

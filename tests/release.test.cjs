@@ -12,10 +12,10 @@ test('all published download sizes and SHA-256 checksums match the manifest',()=
 });
 test('all platform ZIP files contain the identical app and local home without separate Excel files',()=>{
  const expected=fs.readFileSync(path.join(root,'release/PBIS.html'));
- for(const platform of ['Windows','macOS','Linux','Universal']){const zip=fs.readFileSync(path.join(site,'downloads',`PBIS-${platform}.zip`));let offset=0;const entries=new Map();while(zip.readUInt32LE(offset)===0x04034b50){const size=zip.readUInt32LE(offset+18),nameSize=zip.readUInt16LE(offset+26),extraSize=zip.readUInt16LE(offset+28),name=zip.subarray(offset+30,offset+30+nameSize).toString('utf8');const start=offset+30+nameSize+extraSize;entries.set(name,zlib.inflateRawSync(zip.subarray(start,start+size)));offset=start+size;}assert.deepEqual(entries.get('PBIS/PBIS.html'),expected);assert.deepEqual(entries.get('PBIS/index.html'),fs.readFileSync(path.join(root,'release/index.html')));assert.ok(entries.has('PBIS/EMPIEZA-AQUI.txt'));assert.ok(entries.has('PBIS/AUDITORIA.md'));assert.ok(entries.has('PBIS/PROMPTS.md'));assert.ok(entries.has('PBIS/LICENSE-SheetJS.txt'));assert.ok([...entries.keys()].every(name=>!name.endsWith('.xlsx')));}
+ for(const platform of ['Windows','macOS','Linux','Universal']){const zip=fs.readFileSync(path.join(site,'downloads',`PBIS-${platform}.zip`));let offset=0;const entries=new Map();while(zip.readUInt32LE(offset)===0x04034b50){const size=zip.readUInt32LE(offset+18),nameSize=zip.readUInt16LE(offset+26),extraSize=zip.readUInt16LE(offset+28),name=zip.subarray(offset+30,offset+30+nameSize).toString('utf8');const start=offset+30+nameSize+extraSize;entries.set(name,zlib.inflateRawSync(zip.subarray(start,start+size)));offset=start+size;}assert.deepEqual(entries.get('PBIS/PBIS.html'),expected);assert.deepEqual(entries.get('PBIS/index.html'),fs.readFileSync(path.join(root,'release/index.html')));assert.ok(entries.has('PBIS/EMPIEZA-AQUI.txt'));assert.ok(entries.has('PBIS/PRIVACIDAD.md'));assert.ok(entries.has('PBIS/GUIA.md'));assert.ok(!entries.has('PBIS/PROMPTS.md'));assert.ok(entries.has('PBIS/LICENSE-SheetJS.txt'));assert.ok([...entries.keys()].every(name=>!name.endsWith('.xlsx')));}
 });
 test('runtime has no persistent storage or telemetry and only the configured feedback connection',()=>{
- const source=fs.readdirSync(path.join(root,'src')).filter(name=>name.endsWith('.js')).map(name=>read('src/'+name)).join('\n');assert.doesNotMatch(source,/\b(?:localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|WebSocket)\s*[.(]/);assert.match(source,/fetch\(window\.PBIS_BATCH\.endpoint/);assert.ok(read('release/PBIS.html').includes('connect-src '+(process.env.PBIS_BATCH_ENDPOINT || 'https://formspree.io/f/mvkgydrn')));
+ const source=fs.readdirSync(path.join(root,'src')).filter(name=>name.endsWith('.js')).map(name=>read('src/'+name)).join('\n');assert.doesNotMatch(source,/\b(?:localStorage|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|WebSocket)\s*[.(]/);assert.match(source,/fetch\(window\.PBIS_BATCH\.endpoint/);assert.ok(read('release/PBIS.html').includes('connect-src https://proyectopbis.github.io/pbis-visualizador/downloads/manifest.json '+(process.env.PBIS_BATCH_ENDPOINT || 'https://formspree.io/f/mvkgydrn')));
 });
 
 test('public home and release no longer distribute the accounts workbook',()=>{
@@ -48,12 +48,12 @@ test('methodology explains that school nominations are retained',()=>{
  for(const file of ['site/metodologia.html','docs/METODOLOGIA.md'])assert.match(read(file),/Se conservan todas las nominaciones/);
 });
 
-test('web and offline releases embed only the current inclusive accounts with both PDC profiles',()=>{
+test('web and offline releases omit the legacy pilot catalog including both PDC profiles',()=>{
  const profiles=JSON.parse(read('data/profiles.json'));
  assert.equal(profiles.find(p=>p.username==='orientacion').password,'FRJ508');
  assert.deepEqual(profiles.filter(p=>p.group).map(p=>p.group),['PDC I','PDC II']);
  for(const file of ['site/DEMO.html','site/PBIS.html','release/PBIS.html']){
-  assert.ok(read(file).includes('window.PBIS_PROFILES='+read('data/profiles.json')));
+  assert.ok(!read(file).includes('window.PBIS_PROFILES='));assert.ok(!read(file).includes(profiles[0].password));
   assert.doesNotMatch(read(file),/"username":\s*"(?:orientador|tutor[1-6][^"]*)"/);
  }
 });

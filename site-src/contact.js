@@ -20,8 +20,8 @@
     const original=submit.textContent;submit.textContent='Enviando…';status.textContent='Enviando tu consulta…';
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
     try{
-      const response=await fetch('https://formspree.io/f/mvkgydrn',{
-        method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},credentials:'omit',signal:controller.signal,
+      const response=await fetch('https://formspree.io/f/mqpqrynj',{
+        method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal,
         body:JSON.stringify({tipo:'Contacto web PBIS',nombre:values.nombre,centro:values.centro,email:values.email,message:values.mensaje,consentimiento:'Acepta el uso de los datos de contacto para atender esta consulta.',_subject:'PBIS · Consulta de un centro'})
       });
       if(!response.ok)throw new Error(response.status===429?'El servicio ha recibido demasiadas solicitudes. Espera un momento y vuelve a intentarlo.':'No se ha podido enviar. Tu mensaje sigue en esta pantalla; puedes reintentarlo.');

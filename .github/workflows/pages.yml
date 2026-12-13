@@ -25,16 +25,18 @@ jobs:
       pages: read
     steps:
       - name: Obtener el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Preparar Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Revisar ficheros antes de construir
+        run: node tools/check-private-files.mjs
       - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Instalar herramientas de comprobación
         run: npm ci --ignore-scripts
       - name: Instalar navegador para pruebas
@@ -53,10 +55,13 @@ jobs:
         run: |
           node tests/e2e/protected.mjs
           node tests/e2e/role-entry.mjs
+          node tests/e2e/legacy-access.mjs
       - name: Probar portada, descargas y uso sin conexión
         run: node tests/e2e/landing.mjs
       - name: Probar carga diferida y cifrado PDF
         run: |
+          node tests/e2e/response-headers.mjs
+          node tests/e2e/offline-update.mjs
           node tests/e2e/lazy-resources.mjs
           node tests/e2e/pdf-password.mjs
       - name: Probar administración y permisos PDF
@@ -70,15 +75,8 @@ jobs:
         run: node tests/e2e/usage-terms.mjs
       - name: Comprobar el contenido permitido de la publicación
         run: npm run verify:release
-      - name: Guardar resultados del navegador
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: comprobaciones-navegador
-          path: test-results/
-          if-no-files-found: ignore
       - name: Preparar únicamente el sitio público
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: site
 
@@ -97,4 +95,4 @@ jobs:
     steps:
       - name: Publicar el sitio comprobado
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

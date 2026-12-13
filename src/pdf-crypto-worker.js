@@ -6,8 +6,8 @@ self.onmessage=async({data})=>{
   if(used)return;used=true;
   let engine=null;
   try{
-    const dni=String(data.password||'');
-    if(!/^\d{8}[A-Z]$/.test(dni)||'TRWAGMYFPDXBNJZSQVHLCKE'[Number(dni.slice(0,8))%23]!==dni[8])throw Error();
+    const password=String(data.password||'');
+    if(!/^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){4}$/.test(password))throw Error();
     if(!(data.bytes instanceof ArrayBuffer)||data.bytes.byteLength>80*1024*1024)throw Error();
     const binary=Uint8Array.from(atob(PBIS_QPDF_WASM),c=>c.charCodeAt(0));
     // The Emscripten loader expects fetch; satisfy it from bundled bytes only.
@@ -19,7 +19,7 @@ self.onmessage=async({data})=>{
     engine=await Module({locateFile:()=> 'pbis-qpdf.wasm',print:()=>{},printErr:()=>{}});
     engine.FS.writeFile('/source.pdf',new Uint8Array(data.bytes));
     const owner=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-    const status=engine.callMain(['/source.pdf','--encrypt',dni,owner,'256','--','/protected.pdf']);
+    const status=engine.callMain(['/source.pdf','--encrypt',password,owner,'256','--','/protected.pdf']);
     if(status!==0)throw Error();
     const output=engine.FS.readFile('/protected.pdf').slice();
     // qpdf is the encryption implementation, not an in-house PDF cipher.
@@ -31,7 +31,7 @@ self.onmessage=async({data})=>{
   }finally{
     if(data.bytes instanceof ArrayBuffer)new Uint8Array(data.bytes).fill(0);
     data.password='';
-    if(engine){for(const path of ['/source.pdf','/protected.pdf'])try{engine.FS.unlink(path);}catch{}engine.HEAPU8.fill(0);}
+    if(engine){for(const path of ['/source.pdf','/protected.pdf'])try{engine.FS.unlink(path);}catch{}engine.HEAPU8?.fill(0);}
     self.close();
   }
 };

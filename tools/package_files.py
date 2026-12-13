@@ -125,7 +125,6 @@ def application_files(root):
         'LICENSE-jsPDF.txt': 'vendor/LICENSE-jsPDF.txt',
         'LICENSE-qpdf.txt': 'vendor/LICENSE-qpdf.txt',
         'EXPORTACION_PDF.md': 'docs/EXPORTACION_PDF.md',
-        'PROMPT_EXPORTACION_PDF.md': 'docs/PROMPT_EXPORTACION_PDF.md',
         'PROYECTOS_PROTEGIDOS.md': 'docs/PROYECTOS_PROTEGIDOS.md',
         'REGISTRO_ACCESOS.md': 'audit-service/README.md',
     }

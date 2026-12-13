@@ -38,7 +38,7 @@ hay que instalar su receptor y confirmar su primera recepción según esta guía
 ## Qué queda registrado
 
 La pestaña **Sesiones** muestra una fila por consulta de archivo: usuario,
-centro o centros, archivo (solo su nombre), apertura, última actividad, cierre
+centro o centros, apertura, última actividad, cierre
 y estado. **Eventos** conserva las comunicaciones recibidas sin duplicar los
 reintentos. **Autorizaciones** contiene los permisos para escribir en el registro.
 
@@ -46,7 +46,7 @@ reintentos. **Autorizaciones** contiene los permisos para escribir en el registr
   DNI parcial únicamente en las cuentas antiguas basadas en DNI.
   Orientación aparece como `orientacion` y «Equipo orientador».
 - Excel directo: cuenta compartida `orientacion`, centros presentes en la consulta
-  y nombre del archivo. No distingue a las personas que usan esa cuenta.
+  sin nombre de archivo. No distingue a las personas que usan esa cuenta.
 - Los eventos tienen hora del cliente y de recepción del servidor, en UTC.
 - No se envían ni se guardan contraseñas, nombres de estudiantes, respuestas,
   indicadores ni el Excel. El receptor solo admite campos de metadatos definidos.
@@ -174,3 +174,8 @@ Decide quién custodia la hoja y cuánto tiempo se conserva el historial. Este
 receptor no borra registros automáticamente ni garantiza registrar usos que
 voluntariamente bloqueen su conexión. Conserva el Excel educativo localmente;
 solo los metadatos descritos se comunican al registro.
+
+
+## Versión 0.14
+
+El navegador usa «No enviado» como nombre de archivo y el receptor de esta entrega también descarta nombres de clientes antiguos. Los registros históricos no cambian de forma retroactiva. Cada nueva revisión necesita su propio manifiesto. Antes de activar la hoja, limita sus editores, exige segundo factor a las personas responsables, documenta un plazo de conservación y comprueba la restauración de una copia de prueba. Un acceso sin confirmar puede faltar en la hoja. La cuenta compartida no identifica a una persona.

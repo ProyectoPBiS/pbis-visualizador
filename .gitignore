@@ -66,3 +66,15 @@ PBIS-conexion-*.json
 
 # Local operator UI; not distributed with centre downloads.
 /direccion-local/
+
+# Los informes, exportaciones y credenciales son privados.
+*.[pP][dD][fF]
+*.[dD][oO][cC][xX]
+*.doc
+*.dta
+*.ods
+*.tsv
+*.7z
+*.log
+*ACCESOS*.txt
+*credenciales*.txt

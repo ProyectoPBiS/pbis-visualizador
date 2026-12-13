@@ -17,3 +17,5 @@ El registro de accesos de la aplicación, cuando está configurado, utiliza un r
 ## Consultas y archivos
 
 La aplicación no conserva los archivos, las contraseñas ni las consultas en localStorage, sessionStorage o IndexedDB. Los archivos que descargues sí permanecen en tu equipo. Puedes consultar las condiciones de uso y la información de privacidad desde el pie de esta web.
+
+En las copias descargadas la comprobación de versión solo se realiza si pulsas el botón. Consulta un manifiesto público sin credenciales ni datos del centro. No guarda tu elección.

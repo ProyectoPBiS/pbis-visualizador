@@ -1,4 +1,4 @@
-# PBiS · Visualizador 0.13.0
+# PBiS · Visualizador 0.14.0
 
 [Visitar PBiS](https://proyectopbis.github.io/pbis-visualizador/) · [Abrir la demo](https://proyectopbis.github.io/pbis-visualizador/DEMO.html#demo)
 
@@ -9,15 +9,15 @@ Aplicación de consulta para el equipo de orientación y docentes. Muestra ficha
 - Portada del programa y acceso con cuenta. Demo directa con dos centros, 54 aulas y 1.512 estudiantes inventados.
 - Resúmenes narrativos, recuentos que abren sus listas y fichas individuales con respuestas disponibles.
 - Red del aula por comunidades o en círculo: relaciones recíprocas del mismo signo. Red individual dirigida dentro de «Ver más información».
-- Proyectos cifrados con permisos por aula. Orientación genera un ZIP con el `.pbis` y un Word de accesos docentes; su propia contraseña se conserva y no aparece en ese documento.
-- PDF de una ficha, sujeto al permiso de la cuenta, con marca de agua y contraseña DNI.
-- Opiniones voluntarias sobre la aplicación, reunidas en un envío al cerrar sesión. La demo no envía opiniones.
+- Proyectos cifrados. Coordinación prepara el .pbis y obtiene un Word independiente por aula. Cada nueva versión incluye una clave de recuperación exclusiva.
+- PDF individual con nombre exterior neutro, marca según el perfil y una clave aleatoria diferente por descarga.
+- Opiniones voluntarias sobre la aplicación. La demo no las envía. La caducidad a los 15 minutos retira las fichas incluso si el envío no se confirma.
 
 Se mantienen el motor analítico, la normalización y la referencia de centralidad contrastada con R. El reparto visual de bullying y sus límites están documentados en [Metodología](docs/METODOLOGIA.md).
 
 ## Uso y descargas
 
-Entra en **Tu área privada**. Las descargas para Windows, macOS y Linux están bajo **¿Quieres trabajar sin conexión?**. Extrae el ZIP y abre `index.html` en un navegador actual. No requiere R ni Docker.
+La edición descargada pregunta si deseas comprobar la versión antes de consultar el manifiesto público. Abre index.html o PBIS.html tras extraer el ZIP. Véase docs/SEGURIDAD_014.md para migración y pruebas.
 
 Los Excel y las consultas no se guardan de forma persistente en el navegador. El formulario de contacto y el envío voluntario de opiniones utilizan Formspree con conexión. El registro opcional de accesos requiere configurar un receptor privado de Google Sheets; esta publicación no incluye esa conexión ni credenciales de centros. Consulta [Privacidad](docs/PRIVACIDAD.md) y [Proyectos protegidos](docs/PROYECTOS_PROTEGIDOS.md).
 

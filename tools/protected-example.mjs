@@ -10,12 +10,14 @@ const center=data.students.find(r=>r.ID==='00253')?.Centro||data.students[0].Cen
 const aulas=P.classes(data).filter(c=>c.center===center&&c.course==='1.º ESO');
 const a=aulas.find(c=>c.group==='A'),b=aulas.find(c=>c.group==='B');
 if(!a||!b)throw Error('La demo no contiene las aulas de prueba.');
-const accounts=A.accounts(A.plan(data,center),true,{orientationPassword:'FRJ508'});
+const accounts=A.accounts(A.plan(data,center),true,{orientationPassword:P.password()});
 const example=await P.build({data,center,accounts});
-const output=path.join(root,'revision-local');await fs.mkdir(output,{recursive:true});
+const output=path.join(root,'revision-local',example.projectId);await fs.mkdir(output,{recursive:true});
 await fs.writeFile(path.join(output,'Centro_pruebas.pbis'),example.text);
 await fs.writeFile(path.join(output,'Registro_pruebas.json'),JSON.stringify(example.manifest,null,2));
-await fs.writeFile(path.join(output,'ACCESOS_DE_PRUEBA.docx'),A.credentialsDocx({...example,center,accounts}));
-await fs.writeFile(path.join(output,'Centro_pruebas_y_accesos.zip'),A.bundle(example,center,accounts).bytes);
+const files=A.bundle(example,center,accounts).files;
+for(const file of files.slice(1))await fs.writeFile(path.join(output,file.name),file.bytes);
+// Synthetic test credentials are written only to an ignored, isolated directory.
+await fs.writeFile(path.join(output,'ACCESOS_DE_PRUEBA.txt'),['Datos ficticios de validación local',accounts[0].username,accounts[0].password,example.recoveryKey].join('\n'),{mode:0o600});
 await fs.copyFile(path.join(root,'release/PBIS.html'),path.join(output,'PBIS.html'));
 console.log(JSON.stringify({output,center,students:data.students.filter(r=>r.Centro===center).length,aulaA:a.key,aulaB:b.key,bytes:Buffer.byteLength(example.text)}));
