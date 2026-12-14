@@ -10,7 +10,7 @@ const output=path.join(root,'test-results/lazy-resources');await fs.mkdir(output
 const server=http.createServer(async(req,res)=>{
  const file=path.resolve(root,'site','.'+new URL(req.url,'http://local').pathname);
  if(!file.startsWith(path.join(root,'site')+path.sep)){res.writeHead(403).end();return;}
- try{res.writeHead(200).end(await fs.readFile(file));}catch{res.writeHead(404).end();}
+ try{const body=await fs.readFile(file);res.writeHead(200).end(body);}catch{res.writeHead(404).end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.PBIS_BROWSER_PATH||(process.platform==='win32'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':undefined)});
