@@ -229,6 +229,21 @@ async function measureCardLayout(name,width){
  layouts.push({name,viewport:width,cards:geometry});await fs.writeFile(path.join(out,'layout-geometry.json'),JSON.stringify(layouts,null,2));
  return geometry;
 }
+async function assertWideFontLayout(name){
+ const viewport=page.viewportSize();
+ // Generic monospace is present on every browser platform and exercises wider
+ // percentage glyphs than the Windows system font used by the local runner.
+ const style=await page.addStyleTag({content:'.global-reference-value>strong{font-family:monospace!important}'});
+ try{
+  for(const width of [320,360,375,390]){
+   await page.setViewportSize({width,height:900});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+'px wide-font page overflow');
+   const geometry=await measureCardLayout('wide-font-'+name,width);
+   assert.ok(geometry.every(box=>box.left>=0&&box.right<=width+1&&box.values.every(v=>!v.clipped&&v.lines===1)),width+'px wide-font percentages fit: '+JSON.stringify(geometry,null,2));
+   await screenshot('wide-font-'+name+'-'+width);
+  }
+ }finally{await style.evaluate(e=>e.remove());await page.setViewportSize(viewport);}
+}
 async function releasePending(){
  for(let tries=0;!releaseResponse&&tries<200;tries++)await new Promise(resolve=>setTimeout(resolve,10));
  assert.ok(releaseResponse,'The delayed aggregate request reached the local server');releaseResponse();releaseResponse=null;
@@ -254,6 +269,7 @@ try{
   for(const box of geometry){assert.ok(box.left>=0&&box.right<=width+1);assert.equal(box.title,width<=600?'17px':'18px');assert.equal(box.count,width<=600?'38px':'48px');assert.equal(box.clipped,false);assert.ok(box.values.every(v=>!v.clipped&&v.lines===1),JSON.stringify({viewport:width,...box},null,2));assert.ok(Math.abs(box.values[0].width-box.values[1].width)<1);}
   await screenshot('inferior-'+width);
  }
+ await assertWideFontLayout('inferior');
  const fetches=await page.evaluate(()=>window.__referenceFetches);assert.equal(fetches.length,1);
  assert.equal(fetches[0].url,origin+'/global-reference.json');
  assert.equal(fetches[0].method,'GET');assert.equal(fetches[0].credentials,'omit');assert.equal(fetches[0].referrerPolicy,'no-referrer');assert.equal(fetches[0].redirect,'error');assert.equal(fetches[0].cache,'no-store');assert.equal(fetches[0].body,undefined);
@@ -278,6 +294,8 @@ try{
   await screenshot('cien-por-cien-'+width);
  }
  checks.push('100% in both boxes remains on one line at 390 and 320 px');
+ await assertWideFontLayout('100%');
+ checks.push('Wider monospace percentages, including decimals and 100%, fit without clipping at 320, 360, 375 and 390 px');
 
  const participation=structuredClone(raw);
  participation[4].end=null;participation[4].bullying=stamp+'U4';

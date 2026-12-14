@@ -74,7 +74,9 @@ Vista previa local: `http://127.0.0.1:8899/PBIS.html`. El servidor admite
 `PBIS_GLOBAL_REFERENCE_FILE` para servir únicamente un agregado validado en
 `/global-reference.json`; no expone su carpeta ni incluye el snapshot en las descargas.
 
-Cierre de la versión0.14.1: **393/393 pruebas** y **26 recorridos Edge** correctos.
+Cierre de la versión0.14.1: **393/393 pruebas** y **27 recorridos Edge** correctos.
+Los porcentajes se adaptan al ancho de su recuadro; se comprueban también con una
+fuente más ancha a320/360/375/390px, incluidos decimales y100%, sin recortes.
 Las pruebas del titular acreditan que solo cambia su proyección: las fichas, la red,
 los listados y los nuevos .pbis conservan los datos originales. Comparación de
 fuentes contra0.14.0 sin diferencias en los módulos de cálculo, importación,
