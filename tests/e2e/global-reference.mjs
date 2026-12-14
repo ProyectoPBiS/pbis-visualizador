@@ -107,7 +107,7 @@ function reference(count=300,denominator=600){
   metrics:{bullying_self_completed:{count,denominator,method:'self-among-completed-v1'},bullying_two_total:{count,denominator,method:'two-including-self-max15-peers-v1'}}};
 }
 let responsePlan={status:200,payload:reference()},releaseResponse=null;
-const wireRequests=[],errors=[],external=[],checks=[];
+const wireRequests=[],errors=[],external=[],checks=[],layouts=[];
 const server=http.createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://local');
@@ -199,6 +199,36 @@ async function assertOriginalCentreViews(){
  await centre();await settled();await assertMetric(metricKeys[1],{count:3,denominator:61,own:'4,9 %'});
 }
 async function screenshot(name){await page.locator('.overview-bullying').screenshot({path:path.join(out,name+'.png')});}
+async function measureCardLayout(name,width){
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);});
+ const geometry=await page.locator('.with-global-reference').evaluateAll(cards=>{
+  const rect=r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height});
+  const values=e=>{
+   const strong=e.querySelector('strong'),style=getComputedStyle(e),font=getComputedStyle(strong),box=e.getBoundingClientRect();
+   const range=document.createRange();range.selectNodeContents(strong);
+   const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0).map(rect);
+   // A single line can contain several font/bidi/inline fragments. Count their
+   // vertical bands, not the number of rectangles returned for the Range.
+   const bands=[];
+   for(const r of [...rects].sort((a,b)=>a.top-b.top)){
+    const band=bands.find(b=>Math.min(b.bottom,r.bottom)-Math.max(b.top,r.top)>=Math.min(b.bottom-b.top,r.height)/2);
+    if(band){band.top=Math.max(band.top,r.top);band.bottom=Math.min(band.bottom,r.bottom);}
+    else bands.push({top:r.top,bottom:r.bottom});
+   }
+   const content={left:box.left+parseFloat(style.borderLeftWidth)+parseFloat(style.paddingLeft),right:box.right-parseFloat(style.borderRightWidth)-parseFloat(style.paddingRight)};
+   return {text:strong.textContent,width:box.width,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth,box:rect(box),content,strong:rect(strong.getBoundingClientRect()),rects,lines:bands.length,
+    clipped:e.scrollWidth>e.clientWidth+1||rects.some(r=>r.left<content.left-1||r.right>content.right+1||r.top<box.top-1||r.bottom>box.bottom+1),
+    font:{family:font.fontFamily,size:font.fontSize,weight:font.fontWeight,lineHeight:font.lineHeight,whiteSpace:font.whiteSpace},fontsStatus:document.fonts.status};
+  };
+  return cards.map(c=>{
+   const b=c.getBoundingClientRect();return {width:b.width,left:b.left,right:b.right,title:getComputedStyle(c.querySelector('.bullying-highlight-title')).fontSize,count:getComputedStyle(c.querySelector('.bullying-headline-count>strong')).fontSize,
+    values:[...c.querySelectorAll('.global-reference-value')].map(values),
+    clipped:[...c.querySelectorAll('.bullying-highlight-title,.bullying-headline-count,.global-reference-verdict')].some(e=>e.scrollWidth>e.clientWidth+1)};
+  });
+ });
+ layouts.push({name,viewport:width,cards:geometry});await fs.writeFile(path.join(out,'layout-geometry.json'),JSON.stringify(layouts,null,2));
+ return geometry;
+}
 async function releasePending(){
  for(let tries=0;!releaseResponse&&tries<200;tries++)await new Promise(resolve=>setTimeout(resolve,10));
  assert.ok(releaseResponse,'The delayed aggregate request reached the local server');releaseResponse();releaseResponse=null;
@@ -220,12 +250,8 @@ try{
  for(const width of [1366,390,320]){
   await page.setViewportSize({width,height:900});await card(metricKeys[0]).scrollIntoViewIfNeeded();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),width+'px horizontal overflow');
-  const geometry=await page.locator('.with-global-reference').evaluateAll(cards=>cards.map(c=>{
-   const b=c.getBoundingClientRect();return {width:b.width,left:b.left,right:b.right,title:getComputedStyle(c.querySelector('.bullying-highlight-title')).fontSize,count:getComputedStyle(c.querySelector('.bullying-headline-count>strong')).fontSize,
-    values:[...c.querySelectorAll('.global-reference-value')].map(e=>{const range=document.createRange();range.selectNodeContents(e.querySelector('strong'));return {width:e.getBoundingClientRect().width,clipped:e.scrollWidth>e.clientWidth+1,lines:range.getClientRects().length};}),
-    clipped:[...c.querySelectorAll('.bullying-highlight-title,.bullying-headline-count,.global-reference-verdict')].some(e=>e.scrollWidth>e.clientWidth+1)};
-  }));
-  for(const box of geometry){assert.ok(box.left>=0&&box.right<=width+1);assert.equal(box.title,width<=600?'17px':'18px');assert.equal(box.count,width<=600?'38px':'48px');assert.equal(box.clipped,false);assert.ok(box.values.every(v=>!v.clipped&&v.lines===1));assert.ok(Math.abs(box.values[0].width-box.values[1].width)<1);}
+  const geometry=await measureCardLayout('inferior',width);
+  for(const box of geometry){assert.ok(box.left>=0&&box.right<=width+1);assert.equal(box.title,width<=600?'17px':'18px');assert.equal(box.count,width<=600?'38px':'48px');assert.equal(box.clipped,false);assert.ok(box.values.every(v=>!v.clipped&&v.lines===1),JSON.stringify({viewport:width,...box},null,2));assert.ok(Math.abs(box.values[0].width-box.values[1].width)<1);}
   await screenshot('inferior-'+width);
  }
  const fetches=await page.evaluate(()=>window.__referenceFetches);assert.equal(fetches.length,1);
@@ -247,7 +273,8 @@ try{
  for(const width of [390,320]){
   await page.setViewportSize({width,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  assert.ok(await page.locator('.global-reference-value').evaluateAll(elements=>elements.every(e=>{const range=document.createRange();range.selectNodeContents(e.querySelector('strong'));return e.scrollWidth<=e.clientWidth+1&&range.getClientRects().length===1;})),width+'px whole 100 % fits');
+  const geometry=await measureCardLayout('100%',width);
+  assert.ok(geometry.every(box=>box.values.every(v=>!v.clipped&&v.lines===1)),width+'px whole 100 % fits: '+JSON.stringify(geometry,null,2));
   await screenshot('cien-por-cien-'+width);
  }
  checks.push('100% in both boxes remains on one line at 390 and 320 px');
