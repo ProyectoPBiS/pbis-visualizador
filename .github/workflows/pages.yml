@@ -28,6 +28,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # Reabrir proyectos emitidos por el escritor histórico de la versión 0.13.
+          fetch-depth: 0
       - name: Preparar Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -49,6 +51,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Probar los recorridos en navegador
         run: npm run test:e2e
+      - name: Probar comparación global y conservación de los recuentos originales
+        run: node tests/e2e/global-reference.mjs
       - name: Probar red del aula, privacidad y compatibilidad
         run: node tests/e2e/arco-network.mjs
       - name: Probar acceso unificado y proyectos cifrados

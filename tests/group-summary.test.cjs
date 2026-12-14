@@ -1,13 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const C=require('../src/core.js'),UI=require('../src/consultation-ui.js'),demo=require('../site/demo-data.json');
+const C=require('../src/core.js'),UI=require('../src/consultation-ui.js'),R=require('../src/global-reference.js'),demo=require('../site/demo-data.json');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../src/app.js'),'utf8');
 const feedbackHelper=source.slice(source.indexOf('function appFeedbackButton(section){'),source.indexOf('function renderReport(){'));
 const start=source.indexOf('function centerReport(rows){'),end=source.indexOf('function groupReport(rows,meta){',start);
 const dataset=C.validateAndJoin(demo.students,null,demo.groups),selection={center:'Centro 3705',course:'1.º ESO',group:'A'};
 let centerAllowed=true;
-const render=new Function('window','C','G','dataset','selection','canViewCenter','reportHero','networkCoverageNote','E','number','percent','const relationshipReach="school";'+feedbackHelper+source.slice(start,end)+';return overviewReport;')(
- {PbisConsultationUI:UI,PbisFeedbackModel:require('../src/feedback-model.js')},C,{view:()=>'<section>Red del aula</section>'},dataset,selection,()=>centerAllowed,(title,subtitle,type)=>`<header>${title} · ${subtitle} · ${type}</header>`,()=>'',v=>String(v),v=>Number(v).toLocaleString('es-ES',{maximumFractionDigits:1}),v=>Number(v).toFixed(1)+' %');
+const globalHelpers=source.slice(source.indexOf('function globalReferenceSlots('),source.indexOf('function refreshGlobalReferences('));
+const render=new Function('window','C','G','dataset','selection','canViewCenter','reportHero','networkCoverageNote','E','number','percent','const relationshipReach="school",demoSession=false;function globalReferenceState(){return {status:"offline",reference:null};}'+globalHelpers+feedbackHelper+source.slice(start,end)+';return overviewReport;')(
+ {PbisConsultationUI:UI,PbisGlobalReference:require('../src/global-reference.js'),PbisFeedbackModel:require('../src/feedback-model.js')},C,{view:()=>'<section>Red del aula</section>'},dataset,selection,()=>centerAllowed,(title,subtitle,type)=>`<header>${title} · ${subtitle} · ${type}</header>`,()=>'',v=>String(v),v=>Number(v).toLocaleString('es-ES',{maximumFractionDigits:1}),v=>Number(v).toFixed(1)+' %');
 const center=dataset.students.filter(r=>r.Campus===selection.center),rows=center.filter(r=>r.Curso===selection.course&&r.Grupo===selection.group);
 test('class and centre show six cards from the retained measures, clickable counts and no teacher review',()=>{
  for(const [members,isCenter] of [[rows,false],[center,true]]){
@@ -18,7 +19,7 @@ test('class and centre show six cards from the retained measures, clickable coun
    const control=html.match(new RegExp('<button[^>]*data-result="'+key+'"[^>]*>[\\s\\S]*?</button>'))?.[0];
    if(control)assert.match(control,/count-arrow/,key);
   }
-  for(const key of ['bullying_self_completed','bullying_two_total','sin_reciprocas']){const control=html.match(new RegExp('<button[^>]*data-result="'+key+'"[^>]*>[\\s\\S]*?</button>'))?.[0];assert.ok(control);assert.ok(control.includes('<strong>'+UI.filter(members,key,isCenter?'school':'class').length));}
+  for(const key of ['bullying_self_completed','bullying_two_total','sin_reciprocas']){const control=html.match(new RegExp('<button[^>]*data-result="'+key+'"[^>]*>[\\s\\S]*?</button>'))?.[0];assert.ok(control);assert.ok(control.includes('<strong>'+UI.filter(isCenter&&key==='bullying_two_total'?R.headlineRows(members):members,key,isCenter?'school':'class').length));}
   assert.doesNotMatch(html,/Me sorprende|Valoración docente|data-surprise|asignar categoría|bullying_unclassified|overview-pending/);
   assert.equal(UI.bullyingDistribution(members).categories.reduce((sum,c)=>sum+c.count,0),members.length);
   assert.ok(html.includes('Top 3 centrales'));

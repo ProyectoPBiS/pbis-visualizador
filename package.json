@@ -1,6 +1,6 @@
 {
   "name": "pbis-piloto",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "private": true,
   "description": "Fichas sociométricas para centros de enseñanza: piloto con datos sintéticos.",
   "engines": {
