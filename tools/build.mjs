@@ -117,9 +117,11 @@ const imageUrl='assets/ficha-grupo-ejemplo.png?v='+fingerprint(imageBytes);
 const onlinePolicy=homePolicy+"; frame-src 'self'";
 const consentScript=await read('site-src/analytics.js');
 const consentUI=(await read('site-src/analytics.html')).replace('analytics.js','analytics.js?v='+fingerprint(consentScript));
+// The portable distribution removes the two online-only consent blocks.
+const onlineOnly=html=>'<!--PBIS_ANALYTICS_START-->'+html+'<!--PBIS_ANALYTICS_END-->';
 const home=homeTemplate.replace('<!--PBIS_HOME_CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${onlinePolicy}">`)
- .replace('<!--PBIS_MEASUREMENT_SETTINGS-->','<button type="button" id="analytics-settings" hidden>Configurar cookies</button>')
- .replace('<!--PBIS_MEASUREMENT-->',()=>consentUI)
+ .replace('<!--PBIS_MEASUREMENT_SETTINGS-->',onlineOnly('<button type="button" id="analytics-settings" hidden>Configurar cookies</button>'))
+ .replace('<!--PBIS_MEASUREMENT-->',()=>onlineOnly(consentUI))
  .replaceAll('site.css',cssUrl).replaceAll('site.js',jsUrl).replaceAll('assets/ficha-grupo-ejemplo.png',imageUrl);
 await put('site/analytics.js',consentScript);
 const measureScript=await read('site-src/analytics-frame.js');

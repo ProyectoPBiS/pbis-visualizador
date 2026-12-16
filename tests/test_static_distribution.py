@@ -18,6 +18,11 @@ class StaticDistributionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.files = static_files(ROOT)
 
+    def test_portable_site_excludes_online_analytics(self):
+        for name in ['index.html', 'app.html', 'assets/site.js']:
+            for marker in [b'analytics.js', b'analytics-choice', b'analytics-settings', b'googletagmanager.com']:
+                self.assertNotIn(marker, self.files[name], name)
+
     def test_one_application_with_the_same_scripts_online_and_offline(self):
         files = self.files
         self.assertEqual(files['app.html'].replace(b'<meta name="pbis-distribution" content="universal">', b''), (ROOT / 'release/PBIS.html').read_bytes())

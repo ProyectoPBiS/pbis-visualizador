@@ -88,7 +88,7 @@ def generated_files(root):
         raise ValueError('Construye la versión actual antes de empaquetar.')
     files = ['release/' + name for name in ['PBIS.html', 'index.html', 'condiciones.html', 'guia.html', 'privacidad.html', 'cookies.html', 'metodologia.html', 'COMPONENTES.txt', 'manifest.json']]
     files += ['site/' + name for name in ['index.html', 'condiciones.html', 'cookies.html', 'PBIS.html', 'DEMO.html', '.nojekyll',
-              'site.css', 'site.js', 'demo-data.json', 'assets/ficha-grupo-ejemplo.png',
+              'site.css', 'site.js', 'analytics.js', 'medicion/index.html', 'demo-data.json', 'assets/ficha-grupo-ejemplo.png',
               'guia.html', 'proyectos-protegidos.html', 'prompts-proyectos.html', 'metodologia.html', 'privacidad.html', 'opiniones.html',
               'feedback-datos.html', 'auditoria.html', 'prompts.html',
               'downloads/manifest.json', 'downloads/SHA256SUMS.txt']]
