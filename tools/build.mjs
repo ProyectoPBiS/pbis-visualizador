@@ -63,6 +63,7 @@ const homePolicy="default-src 'none'; script-src 'self'; style-src 'self' 'unsaf
 const localScript=safeScript(jsFile)+'\n;'+updateSource;
 let localHome=(await read('site-src/local-home.html'))
  .replace('<!--PBIS_SHARED_HOME-->',()=>homeTemplate)
+ .replace('<!--PBIS_MEASUREMENT_SETTINGS-->','').replace('<!--PBIS_MEASUREMENT-->','')
  .replace('<!--PBIS_HOME_CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${homePolicy.replace('connect-src ','connect-src '+updateURL+' ').replace("script-src 'self'","script-src 'sha256-"+hash(localScript)+"'")}">`)
  .replace('<link rel="stylesheet" href="site.css">',()=>`<style>${cssFile}</style>`)
  .replace('<script src="site.js" defer></script>','')
@@ -111,7 +112,21 @@ await put('site/.nojekyll','');
 await put('site/_headers',await read('site-src/_headers'));
 const cssUrl='site.css?v='+fingerprint(cssFile),jsUrl='site.js?v='+fingerprint(jsFile);
 const imageUrl='assets/ficha-grupo-ejemplo.png?v='+fingerprint(imageBytes);
-const home=homeTemplate.replace('<!--PBIS_HOME_CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${homePolicy}">`).replaceAll('site.css',cssUrl).replaceAll('site.js',jsUrl).replaceAll('assets/ficha-grupo-ejemplo.png',imageUrl);
+// The public homepage may embed only its measurement page. No Google script
+// permissions on the homepage, in the private viewer or in offline downloads.
+const onlinePolicy=homePolicy+"; frame-src 'self'";
+const consentScript=await read('site-src/analytics.js');
+const consentUI=(await read('site-src/analytics.html')).replace('analytics.js','analytics.js?v='+fingerprint(consentScript));
+const home=homeTemplate.replace('<!--PBIS_HOME_CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${onlinePolicy}">`)
+ .replace('<!--PBIS_MEASUREMENT_SETTINGS-->','<button type="button" id="analytics-settings" hidden>Configurar cookies</button>')
+ .replace('<!--PBIS_MEASUREMENT-->',()=>consentUI)
+ .replaceAll('site.css',cssUrl).replaceAll('site.js',jsUrl).replaceAll('assets/ficha-grupo-ejemplo.png',imageUrl);
+await put('site/analytics.js',consentScript);
+const measureScript=await read('site-src/analytics-frame.js');
+const gaDestinations='https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com';
+const measurePolicy=`default-src 'none'; script-src 'sha256-${hash(measureScript)}' https://www.googletagmanager.com/gtag/js; connect-src ${gaDestinations}; img-src ${gaDestinations}; base-uri 'none'; form-action 'none'`;
+await fs.mkdir(path.join(root,'site/medicion'),{recursive:true});
+await put('site/medicion/index.html',`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${measurePolicy}"><title>PBiS</title><script>${measureScript}</script></html>`);
 await put('site/index.html',home);await put('site/site.css',cssFile);await put('site/site.js',jsFile);
 // Preserve the captured report as a binary asset; text normalization would corrupt it.
 await fs.mkdir(path.join(root,'site/assets'),{recursive:true});

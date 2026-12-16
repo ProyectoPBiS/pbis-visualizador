@@ -12,9 +12,16 @@ test('release verification rejects checksum corruption and unexpected public fil
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pbis-release-'));
   t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
   for(const folder of ['site','release'])fs.cpSync(new URL('../'+folder,import.meta.url),path.join(temp,folder),{recursive:true});
+  fs.mkdirSync(path.join(temp,'direccion-local'));
+  for(const entry of ['PBIS.html','index.html'])
+    fs.copyFileSync(new URL('../direccion-local/'+entry,import.meta.url),path.join(temp,'direccion-local',entry));
   fs.copyFileSync(new URL('../package.json',import.meta.url),path.join(temp,'package.json'));
   fs.mkdirSync(path.join(temp,'site-src/equipo-pbis'),{recursive:true});
   fs.copyFileSync(new URL('../site-src/equipo-pbis/assets-manifest.json',import.meta.url),path.join(temp,'site-src/equipo-pbis/assets-manifest.json'));
+  const viewer=path.join(temp,'site/PBIS.html'),cleanViewer=fs.readFileSync(viewer);
+  fs.appendFileSync(viewer,'<script src="analytics.js"></script>');
+  assert.throws(()=>verifyRelease(temp),/Google Analytics fuera de la portada/);
+  fs.writeFileSync(viewer,cleanViewer);
   const sums=path.join(temp,'site/downloads/SHA256SUMS.txt'),original=fs.readFileSync(sums);
   fs.writeFileSync(sums,'invalid');assert.throws(()=>verifyRelease(temp),/SHA256SUMS/);
   fs.writeFileSync(sums,original);fs.writeFileSync(path.join(temp,'site/private.json'),'{}');

@@ -1,6 +1,12 @@
 # PBIS · Archivos y privacidad
 
-Actualizado el 11 de noviembre de 2026 · Equipo PBIS.
+Actualizado el 16 de diciembre de 2026 · Equipo PBiS.
+
+## Estadísticas opcionales de la portada
+
+Si das tu consentimiento, el equipo PBiS usa Google Analytics 4 para conocer las visitas a la portada y los clics en los enlaces a la demo y al área privada. Un clic no acredita que hayas iniciado sesión. Google procesa identificadores de navegador y sesión, datos técnicos del dispositivo y de la conexión e información de uso. La medición no incluye el contenido del formulario, los nombres de archivos, las credenciales ni los resultados del alumnado.
+
+Puedes retirar el consentimiento en **Configurar cookies** al pie de la portada. Consulta la política de cookies para conocer los plazos de almacenamiento en tu navegador y [cómo trata Google esta información](https://policies.google.com/technologies/partner-sites?hl=es). La aplicación de consulta, la demo y las copias descargadas no cargan Google Analytics. El registro privado de uso del proyecto se describe por separado.
 
 ## Consultas y demostración
 

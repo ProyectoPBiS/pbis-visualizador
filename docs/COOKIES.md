@@ -1,16 +1,25 @@
 # PBIS · Cookies y almacenamiento
 
-Equipo PBIS · Actualizado el 11 de noviembre de 2026.
+Equipo PBiS · Actualizado el 16 de diciembre de 2026.
 
 ## Navegación por esta web
 
-Esta portada no instala cookies propias ni herramientas de publicidad o analítica. Sus tipografías, logos y gráficos se sirven con la página. No se guarda una preferencia de cookies ni se utiliza almacenamiento persistente para recordar la navegación.
+En la portada pública puedes **aceptar o rechazar** la medición de visitas con Google Analytics 4. La etiqueta de Google solo se carga si aceptas. Puedes usar la web, la demo y el área privada con cualquiera de las dos opciones.
 
-Por ese motivo, no mostramos un panel para aceptar cookies que la página no utiliza.
+Para cambiar de opinión, pulsa **Configurar cookies** al pie de la portada. Si eliges **Rechazar**, se detiene la medición y se eliminan las cookies de Analytics de PBiS en ese navegador. Esto no elimina los datos que ya se hayan comunicado.
+
+## Qué se guarda en tu navegador
+
+- **Preferencia.** La portada recuerda tu elección y su caducidad en el almacenamiento local durante un máximo de 180 días. Si entras en modo de pruebas, se recuerda esa exclusión durante la sesión de la pestaña.
+- **Medición opcional.** Si aceptas, Google Analytics utiliza las cookies `pbis_ga` y `pbis_ga_Q0CJPXP9XK` para distinguir navegadores y sesiones durante un máximo de 180 días. Se limitan a la ruta de medición de la portada.
+
+El equipo PBiS mide las visitas a la portada y los clics en los enlaces a la demo y al área privada. No se envía el contenido del formulario a Analytics. Google recibe identificadores de medición y datos técnicos de la conexión y del navegador. La configuración no incluye publicidad personalizada ni medición mejorada. Más información sobre [el uso de datos por Google](https://policies.google.com/technologies/partner-sites?hl=es).
+
+La etiqueta no se instala en el visualizador, la demo ni las copias descargadas.
 
 ## Servicios externos
 
-Solo al enviar el formulario se establece una conexión con Formspree para entregar el mensaje al equipo PBIS. El alojamiento web y los servicios externos pueden tratar información técnica necesaria para atender las solicitudes, como la dirección IP. La política de privacidad explica el contenido que se comunica.
+El formulario se conecta con Formspree solo al enviar un mensaje al equipo PBiS. El alojamiento web y los servicios externos pueden tratar información técnica necesaria para atender las solicitudes, como la dirección IP. La política de privacidad explica el contenido que se comunica.
 
 El registro de accesos de la aplicación, cuando está configurado, utiliza un receptor separado. No se activa por visitar esta portada.
 

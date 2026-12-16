@@ -16,8 +16,25 @@ export function zipEntries(bytes){
   }
   return entries;
 }
+// Public landing only. Never ship GA in either viewer, local edition or worker.
+// The offline cookie notice can still mention cookie names in plain text.
+export function checkAnalyticsIsolation(name,bytes){
+  const source=bytes.toString();
+  if(/googletagmanager\.com|google-analytics\.com|analytics\.google\.com|\banalytics(?:-frame)?\.js\b|medicion\/index\.html|\bgtag\s*\(|\bdataLayer\b|pbis\.analytics\.choice|G-Q0CJPXP9XK/i.test(source))
+    throw new Error('Google Analytics fuera de la portada: '+name);
+  if(/\/(?:PBIS|DEMO)\.html$/.test(name)){
+    const csp=source.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1];
+    const directives=csp?.split(';').map(rule=>rule.trim())||[];
+    const frames=directives.find(rule=>rule.startsWith('frame-src ')) ||
+      directives.find(rule=>rule.startsWith('child-src ')) || directives.find(rule=>rule.startsWith('default-src '));
+    if(!["frame-src 'none'","child-src blob:","default-src 'none'"].includes(frames))
+      throw new Error('El visualizador debe bloquear marcos externos: '+name);
+  }
+}
 export function verifyRelease(directory=root){
   const read=name=>fs.readFileSync(path.join(directory,name));
+  for(const name of ['site/PBIS.html','site/DEMO.html','release/PBIS.html','release/index.html','direccion-local/PBIS.html','direccion-local/index.html'])
+    checkAnalyticsIsolation(name,read(name));
   const manifest=JSON.parse(read('site/downloads/manifest.json')),checks=read('site/downloads/SHA256SUMS.txt').toString();
   const names=['PBIS-Windows.zip','PBIS-macOS.zip','PBIS-Linux.zip','PBIS-Universal.zip'];
   if(JSON.stringify(manifest.files.map(file=>file.name).sort())!==JSON.stringify(names.sort()))throw new Error('Descargas no previstas.');
@@ -43,9 +60,13 @@ export function verifyRelease(directory=root){
   const workers=JSON.parse(read('site/worker-assets.json'));
   if(JSON.stringify(Object.keys(workers).sort())!==JSON.stringify(['parser','pdf']))throw Error('Recursos de aplicación no previstos.');
   allowed.add('worker-assets.json');
+  allowed.add('analytics.js');
+  allowed.add('medicion/index.html');
   for(const [kind,entry] of Object.entries(workers)){
     if(!new RegExp('^assets/workers/'+kind+'\\.[a-f0-9]{12}\\.js$').test(entry.url))throw Error('Ruta de recurso no admitida.');
-    verifyWorkerAsset(kind,entry,read('site/'+entry.url));allowed.add(entry.url);
+    const source=read('site/'+entry.url);
+    checkAnalyticsIsolation(entry.url,source);
+    verifyWorkerAsset(kind,entry,source);allowed.add(entry.url);
   }
   for(const name of ['PBIS.html','DEMO.html']){
     if(!read('site/'+name).toString().includes('window.PBIS_WORKER_ASSETS='+JSON.stringify(workers)+';'))throw Error('Recursos sin sincronizar: '+name);
