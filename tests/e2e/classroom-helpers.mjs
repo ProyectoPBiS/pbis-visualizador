@@ -9,35 +9,29 @@ export function readAccessAccounts(docx){
 }
 export async function generateProject(page,out,name,orientationPassword='Clave de prueba con datos de ejemplo'){
  const downloads=[];const collect=d=>downloads.push(d);page.on('download',collect);
- await page.locator('#admin-secret').fill(orientationPassword);await page.locator('#admin-terms').check();await page.locator('#admin-build').click();
+ const selected=await page.locator('[name=allowed]:checked').evaluateAll(nodes=>nodes.map(el=>el.closest('label').querySelector('strong').textContent));
+ if(!selected.length||await page.locator('#admin-random,#admin-reveal,#admin-recipient,#recovery-confirm').count())throw Error('Unexpected access controls');
+ if(await page.locator('#admin-secret').count())throw Error('No additional coordinator password should be requested');
+ await page.locator('#admin-terms').check();await page.locator('#admin-build').click();
  await page.waitForFunction(()=>!document.querySelector('#admin-recovery').hidden);
  if(downloads.length!==0)throw Error('Preparing must not download automatically');
  if(await page.locator('#admin-build').isVisible())throw Error('Prepare button must be hidden after preparation');
  if(await page.locator('#admin-download').count())throw Error('ZIP button must not be offered');
- if(!await page.locator('#admin-project-download').isDisabled())throw Error('Recovery confirmation missing');
- const recovery=await page.locator('#recovery-key').inputValue();
- if(!recovery||recovery===orientationPassword)throw Error('Recovery must be independent');
- await page.locator('#recovery-confirm').check();
- const options=await page.locator('#admin-recipient option').allTextContents();
- const target=options.includes('1ESOA')?'1ESOA':options[0];
- await page.locator('#admin-recipient').selectOption({label:target});
- const direct={};
+ if(await page.locator('#admin-project-download').isDisabled()||await page.locator('#admin-credentials-download').isDisabled())throw Error('Downloads unavailable');
+ if(await page.locator('#recovery-key,#recovery-show,#recovery-details').count())throw Error('There should be no individual recovery password to save');
+ const direct={},names=[];
  for(const [id,ext] of [['admin-project-download','.pbis'],['admin-credentials-download','.docx']]){
   const before=downloads.length,waiting=page.waitForEvent('download');await page.locator('#'+id).click();
-  const d=await waiting; if(path.extname(d.suggestedFilename())!==ext)throw Error('Wrong download type');
+  const d=await waiting;names.push(d.suggestedFilename()); if(path.extname(d.suggestedFilename())!==ext)throw Error('Wrong download type');
   const file=path.join(out,name+ext);await d.saveAs(file);direct[ext]=await fs.readFile(file);
   if(downloads.length!==before+1)throw Error('Each button must download only one file');
  }
  page.off('download',collect);
  const project=path.join(out,name+'.pbis'),docx=direct['.docx'];
  const accounts=readAccessAccounts(docx);
- // Orientation is known by the test session, never recovered from the document.
- if(accounts.length!==1||accounts[0].username!==target)throw Error('Expected only the chosen credential');if(options.length<=6)for(const label of options.filter(x=>x!==target)){
-  await page.locator('#admin-recipient').selectOption({label});
-  const waiting=page.waitForEvent('download');await page.locator('#admin-credentials-download').click();
-  const word=await waiting,rows=readAccessAccounts(await fs.readFile(await word.path()));
-  if(rows.length!==1||rows[0].username!==label)throw Error('Incorrect classroom selection');
-  accounts.push(rows[0]);
- }
- return {recovery,project,accounts,orientation:{username:'orientacion',password:orientationPassword},docx};
+ if(names[1]!==names[0].replace(/\.pbis$/,'_ACCESOS.docx'))throw Error('Mismatched file pair');
+ if(accounts.length!==selected.length||accounts.some((a,i)=>a.username!==selected[i]||!/^[A-Z][a-z]+\d{2}[A-Z][a-z]+$/.test(a.password)))throw Error('Unexpected list or password format');
+ if(new Set(accounts.map(a=>a.password)).size!==selected.length)throw Error('Repeated password');
+ if(docx.includes(Buffer.from(orientationPassword)))throw Error('A coordinator credential appeared in the Word file');
+ return {project,accounts,orientation:{username:'orientacion',password:orientationPassword},docx};
 }

@@ -38,18 +38,20 @@ test('encrypted classroom accounts isolate data and rotate teachers while retain
  const full=await P.open(next.text,'orientacion',accounts[0].password);assert.equal(full.data.students.length,6);assert.equal(next.revision,2);
 });
 function unzip(value){let offset=0;const entries=new Map(),bytes=Buffer.from(value);while(bytes.readUInt32LE(offset)===0x04034b50){assert.equal(bytes.readUInt16LE(offset+6),0x800);assert.equal(bytes.readUInt16LE(offset+8),0);const size=bytes.readUInt32LE(offset+18),n=bytes.readUInt16LE(offset+26),start=offset+30+n;entries.set(bytes.subarray(offset+30,start).toString(),bytes.subarray(start,start+size));offset=start+size;}assert.equal(bytes.readUInt32LE(offset),0x02014b50);assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);return entries;}
-test('independent DOCX files contain exactly one credential and never travel inside the project',async()=>{
+test('one private DOCX covers exactly the selected classrooms and never travels inside the project',async()=>{
  const data=F.data(),center='Centro 4826',accounts=A.accounts(A.plan(data,center),false,{orientationPassword:'Clave de prueba con datos de ejemplo'}),built=await P.build({data,center,accounts});
- const pack=A.bundle(built,center,accounts);assert.equal(pack.files.length,3);assert.ok(pack.files[0].name.endsWith('.pbis'));assert.ok(pack.files[1].name.endsWith('_ACCESO.docx'));
+ const pack=A.bundle(built,center,accounts);assert.equal(pack.files.length,2);assert.ok(pack.files[0].name.endsWith('.pbis'));assert.ok(pack.files[1].name.endsWith('_ACCESOS.docx'));
  assert.equal(pack.bytes,undefined);assert.equal(pack.files[0].text,built.text);
  const docx=unzip(pack.files[1].bytes),xml=docx.get('word/document.xml').toString(),all=[...docx.values()].map(x=>x.toString()).join('\n');
- assert.ok(docx.has('[Content_Types].xml'));assert.ok(docx.has('_rels/.rels'));assert.ok(docx.has('word/styles.xml'));assert.match(xml,/<w:tblHeader\/>/);assert.equal((xml.match(/<w:tr>/g)||[]).length,2);
+ assert.ok(docx.has('[Content_Types].xml'));assert.ok(docx.has('_rels/.rels'));assert.ok(docx.has('word/styles.xml'));assert.match(xml,/<w:tblHeader\/>/);assert.equal((xml.match(/<w:tr>/g)||[]).length,3);
  assert.doesNotMatch(all,/orientacion|FRJ508|La marca identifica|<w:altChunk|TargetMode="External"/);
- for(const a of accounts.slice(1)){
- const file=pack.files.find(f=>f.username===a.username),text=unzip(file.bytes).get('word/document.xml').toString();
+ assert.ok(!all.includes(accounts[0].password));assert.ok(!all.includes(built.recoveryKey));
+ assert.ok(xml.includes('solo el usuario y la contraseña de su aula'));
+ const tableRows=xml.match(/<w:tr>[\s\S]*?<\/w:tr>/g).slice(1);
+ for(const [i,a] of accounts.slice(1).entries()){
+ const text=tableRows[i];assert.match(a.password,/^[A-Z][a-z]+\d{2}[A-Z][a-z]+$/);
  assert.ok(text.includes('>'+a.username+'</w:t>'));assert.ok(text.includes('>'+a.password+'</w:t>'));
  for(const other of accounts.filter(b=>b!==a))assert.ok(!text.includes(other.password));
- assert.ok(!text.includes(built.recoveryKey));
  assert.equal((await P.open(pack.files[0].text,a.username,a.password)).grant.username,a.username);}
  assert.throws(()=>A.zip([{name:'../x',text:'x'}]),/Nombre/);assert.throws(()=>A.zip([{name:'a.docx',bytes:'wrong'}]),/Contenido/);
  assert.throws(()=>A.accounts([],false),/Selecciona/);assert.throws(()=>A.accounts(A.plan(data,center),false),/clave/);
@@ -74,7 +76,7 @@ test('file pairs have a common stable code, distinct for independent generations
  for(const [built,pack] of [[first,firstPack],[second,secondPack]]){
   const code=built.projectId.replace(/-/g,'').slice(0,12).toUpperCase().replace(/^(.{6})/,'$1-');
   assert.equal(pack.files[0].name,'PBIS_CENTRO4826_'+code+'_v1.pbis');
-  assert.equal(pack.files[1].name,'PBIS_'+code+'_v1_1ESOA_ACCESO.docx');
+  assert.equal(pack.files[1].name,'PBIS_CENTRO4826_'+code+'_v1_ACCESOS.docx');
   const document=unzip(pack.files[1].bytes).get('word/document.xml').toString();
   assert.ok(document.includes('Centro 4826 · Versión 1 · '+code));
   assert.equal(pack.files[0].text,built.text,'The file-pair label must not modify encrypted contents');
@@ -86,9 +88,11 @@ test('file pairs have a common stable code, distinct for independent generations
  assert.equal((await P.open(firstPack.files[0].text,accounts[1].username,accounts[1].password)).data.students.length,3,'Earlier files still open with their original credentials');
  await assert.rejects(P.open(secondPack.files[0].text,accounts[1].username,accounts[1].password),/incorrectos/);
 });
-test('Word escapes imported text and refuses multi-account documents',()=>{
+test('Word escapes imported text and handles all 249 classrooms without a coordination row',()=>{
  const accounts=[{username:'orientacion',password:'SECRETO'},{username:'1ESOA',password:'Toro05Leon',allowed:[JSON.stringify(['X','Curso & <Nombre>','A'])],canExportPdf:true}];
  const xml=unzip(A.credentialsDocx({center:'Centro <Prueba> & Córdoba',revision:1,accounts})).get('word/document.xml').toString();
  assert.match(xml,/Centro &lt;Prueba&gt; &amp; Córdoba/);assert.match(xml,/Curso &amp; &lt;Nombre&gt;/);assert.doesNotMatch(xml,/SECRETO|orientacion/);
- const many=Array.from({length:249},(_,i)=>({...accounts[1],username:'AULA'+i}));assert.throws(()=>A.credentialsDocx({center:'Prueba',revision:1,accounts:many}),/un acceso/);
+ const many=Array.from({length:249},(_,i)=>({...accounts[1],username:'AULA'+i}));const doc=unzip(A.credentialsDocx({center:'Prueba',revision:1,accounts:[accounts[0],...many]})).get('word/document.xml').toString();
+ assert.equal(doc.match(/<w:tr>/g).length,250);assert.ok(doc.includes('AULA248'));assert.ok(!doc.includes('SECRETO'));
+ assert.throws(()=>A.credentialsDocx({center:'Prueba',revision:1,accounts:[accounts[0]]}),/al menos un aula/);
 });

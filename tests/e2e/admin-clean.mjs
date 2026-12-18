@@ -15,7 +15,7 @@ await page.addInitScript(()=>{for(const key of ['localStorage','sessionStorage',
 await page.route('**/*',async route=>{const req=route.request();if(req.url().startsWith('file:'))return route.continue();if(req.url()===endpoint){const b=JSON.parse(req.postData());return route.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,eventId:b.event.eventId})});}external.push(req.url());return route.abort();});
 async function login(folder){await page.goto(pathToFileURL(path.join(root,folder,'PBIS.html')).href);await page.locator('#choose-coordinator').click();await page.locator('#username').fill('orientacion');await page.locator('#password').fill('FRJ508');await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();}
 async function loadAdmin(){await page.locator('#admin-project').click();await page.locator('#admin-file').setInputFiles(path.join(root,'data/examples/datos_evaluacion.xlsx'));await page.locator('#admin-source-status').filter({hasText:'estudiantes preparados'}).waitFor();}
-async function build(name){return generateProject(page,out,name.replace('.pbis',''));}
+async function build(name){return generateProject(page,out,name.replace('.pbis',''),'FRJ508');}
 const removed=/Protección y límites|Dos animales y dos cifras|Animales disponibles|Revisa aulas y permisos|FRJ508 es la clave pública|Después de generar el proyecto|Generar proyecto protegido|Añadir cuenta/;
 try{
  await login('release');assert.equal(await page.locator('#configure-audit').count(),0);await loadAdmin();

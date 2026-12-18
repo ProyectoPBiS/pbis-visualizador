@@ -31,9 +31,13 @@ function password(){
  const letters='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  return Array.from({length:5},()=>Array.from({length:5},()=>letters[randomInt(letters.length)]).join('')).join('-');
 }
+const animals='Toro Leon Lince Delfin Tigre Puma Gato Perro Zorro Lobo Oso Panda Koala Nutria Ciervo Alce Reno Cabra Oveja Vaca Caballo Burro Cebra Jirafa Elefante Rinoceronte Hipopotamo Camello Dromedario Llama Alpaca Mono Gorila Chimpance Lemur Perezoso Armadillo Castor Tejon Mapache Erizo Conejo Liebre Ardilla Raton Hamster Aguila Halcon Buho Lechuza Cuervo Mirlo Pato Ganso Cisne Garza Grulla Flamenco Pelicano Pinguino Tucan Loro Canario Gallina Gallo Pavo Avestruz Emu Foca Morsa Ballena Orca Tiburon Atun Salmon Trucha Sardina Pulpo Calamar Sepia Cangrejo Langosta Tortuga Iguana Lagarto Gecko Cocodrilo Caiman Rana Sapo Salamandra Triton Mariposa Abeja Avispa Hormiga Grillo Escarabajo Libelula Cigarra'.split(' ');
+function classroomPassword(){const first=randomInt(animals.length);let second;do{second=randomInt(animals.length);}while(second===first);return animals[first]+String(randomInt(100)).padStart(2,'0')+animals[second];}
 function validPassword(value,role){
  if(typeof value!=='string'||value.length>100||!string(value))return false;
- if(role==='orientador')return [...value.trim()].length>=15&&new Set(value.trim()).size>=5;
+ if(role==='orientador')return value.trim().length>0;
+ const pair=/^([A-Z][a-z]+)\d{2}([A-Z][a-z]+)$/.exec(value);
+ if(pair)return pair[1]!==pair[2]&&animals.includes(pair[1])&&animals.includes(pair[2]);
  return /^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){4}$/.test(value);
 }
 function endpoint(value){if(!value)return '';if(typeof value!=='string'||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value))fail('Usa la dirección /exec del receptor de Google Apps Script.');return value;}
@@ -140,6 +144,8 @@ async function build({data,center,accounts,previous=null,auditEndpoint='',onProg
  const available=classes(data).filter(c=>c.center===center);if(!available.length)fail('Selecciona un centro con datos.');
  const allKeys=available.map(c=>c.key),allowedKeys=new Set(allKeys),seen=new Set(),passwords=new Set();
  const p={schema:SCHEMA,projectId:previous?.projectId||id(),revision:(previous?.revision||0)+1,createdAt:new Date().toISOString(),kdf:'PBKDF2-SHA256',iterations:ITERATIONS,slots:[],compartments:[]};
+ // Existing credentials are authenticated against their original file format.
+ if(previous?.schema===V1&&accounts.some(a=>a.username==='orientacion'&&!a.password))p.schema=V1;
  const prepared=[],recoveryKey=password();
  for(const input of accounts){
   const username=normalizeUser(input.username),role=username==='orientacion'?'orientador':'tutor';if(seen.has(username))fail('Hay cuentas duplicadas.');seen.add(username);
@@ -149,13 +155,13 @@ async function build({data,center,accounts,previous=null,auditEndpoint='',onProg
   if(role==='orientador')normalizeCoordinatorUser(coordinatorUsername);
   const canExportPdf=pdfPermission(input.canExportPdf,old?pdfPermission(old.canExportPdf,true):role==='orientador');
   const changing=typeof input.password==='string'&&input.password.length>0;
-  if(!changing&&old&&previous?.schema!==SCHEMA)fail('Para migrar, asigna contraseñas nuevas a las cuentas de esta versión.');
+  if(!changing&&old&&previous?.schema!==SCHEMA&&!(p.schema===V1&&role==='orientador'))fail('Para migrar, asigna contraseñas nuevas a las cuentas de esta versión.');
   if(!changing&&!old)fail('Falta una contraseña.');
-  if(changing&&!validPassword(input.password,role))fail(role==='orientador'?'Elige una frase de 15 a 100 caracteres con al menos cinco caracteres distintos.':'Genera una nueva contraseña de aula.');
+  if(changing&&!validPassword(input.password,role))fail(role==='orientador'?'La contraseña de coordinación debe tener entre 1 y 100 caracteres.':'Genera una nueva contraseña de aula.');
   const verifier=changing?await digest(p.projectId+'\npassword\n'+input.password):old.verifier;
   if(passwords.has(verifier))fail('Cada cuenta debe tener una contraseña diferente.');passwords.add(verifier);
   const locator=await digest(p.projectId+'\n'+username),accessKey=changing?b64(bytes(32)):old.accessKey,salt=changing?b64(bytes(16)):old.salt;
-  const wrap=changing?await seal(accessKey,await derive(input.password,salt),JSON.stringify([SCHEMA,p.projectId,'credential',locator])):old.wrap;
+  const wrap=changing?await seal(accessKey,await derive(input.password,salt),JSON.stringify([p.schema,p.projectId,'credential',locator])):old.wrap;
    prepared.push({username,role,allowed,canExportPdf,...(role==='orientador'?{coordinatorUsername:coordinatorUsername.trim()}:{}),accountType:accountType({...input,username,accountType:input.accountType||old?.accountType}),userCode:old?.userCode||'U-'+id(),auditToken:changing?b64(bytes(32)):old.auditToken,verifier,accessKey,salt,wrap,locator});
   onProgress('Preparando cuenta '+prepared.length+' de '+accounts.length+'…');
  }
@@ -169,14 +175,14 @@ async function build({data,center,accounts,previous=null,auditEndpoint='',onProg
   const part=scoped.get(signature),grant={username:a.username,userCode:a.userCode,role:a.role,accountType:a.accountType,allowed:a.allowed,canExportPdf:a.canExportPdf,...(a.role==='orientador'?{coordinatorUsername:a.coordinatorUsername}:{}),...part,maskedDni:a.role==='orientador'||a.accountType==='classroom'?'':maskDni(a.username),auditToken:a.auditToken,endpoint:auditEndpoint};
  const slot={locator:a.locator,salt:a.salt,wrap:a.wrap,grant:await seal(grant,await importAes(a.accessKey),aad(p,'grant',a.locator))};
  if(a.role==='orientador'){
-  const salt=b64(bytes(16)),wrap=await seal(a.accessKey,await derive(recoveryKey,salt),JSON.stringify([SCHEMA,p.projectId,'orientation-recovery',a.locator]));
+  const salt=b64(bytes(16)),wrap=await seal(a.accessKey,await derive(recoveryKey,salt),JSON.stringify([p.schema,p.projectId,'orientation-recovery',a.locator]));
   slot.recovery={salt,wrap};
  }
  p.slots.push(slot);
  }
- const text=MAGIC+JSON.stringify(p);if(enc.encode(text).length>MAX_BYTES)fail('El archivo protegido supera 100 MB. Reduce el número de perfiles distintos.');
+ const text=(p.schema===V1?OLD_MAGIC:MAGIC)+JSON.stringify(p);if(enc.encode(text).length>MAX_BYTES)fail('El archivo protegido supera 100 MB. Reduce el número de perfiles distintos.');
   const manifest={schema:'pbis.audit-registration.v1',projectId:p.projectId,revision:p.revision,center,accounts:await Promise.all(prepared.map(async a=>({userCode:a.userCode,role:a.role,maskedDni:a.role==='orientador'||a.accountType==='classroom'?'':maskDni(a.username),label:a.role==='orientador'?'Equipo orientador':a.accountType==='classroom'?'Aula · '+a.username:'Docente',tokenHash:await digest(a.auditToken)})))};
  return {text,manifest,recoveryKey,projectId:p.projectId,revision:p.revision};
 }
-return Object.freeze({MAGIC,SCHEMA,ITERATIONS,MAX_BYTES,normalizeUser,isDni,accountType,watermarkLabel,maskDni,password,validPassword,endpoint,canExportPdf,classKey,classes,snapshot,validateSnapshot,parseFile,open,build});
+return Object.freeze({MAGIC,SCHEMA,ITERATIONS,MAX_BYTES,normalizeUser,isDni,accountType,watermarkLabel,maskDni,password,classroomPassword,validPassword,endpoint,canExportPdf,classKey,classes,snapshot,validateSnapshot,parseFile,open,build});
 });

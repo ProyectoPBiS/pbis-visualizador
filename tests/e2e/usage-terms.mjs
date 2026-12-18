@@ -50,7 +50,7 @@ try{
  assert.equal(await page.locator('#admin-recovery').isVisible(),false);assert.match(await page.locator('#admin-status').textContent(),/Confirma/);
  await page.locator('#admin-terms').check();await page.locator('#admin-pdf-all').check();assert.equal(await page.locator('#admin-terms').isChecked(),false);
  await page.locator('#admin-terms').check();await page.locator('[name=allowed]').first().uncheck();assert.equal(await page.locator('#admin-terms').isChecked(),false);await page.locator('[name=allowed]').first().check();
- const generated=await generateProject(page,out,'proyecto-sintetico');await page.locator('.project-admin [data-close]').click();await page.locator('#logout').click();
+ const generated=await generateProject(page,out,'proyecto-sintetico','FRJ508');await page.locator('.project-admin [data-close]').click();await page.locator('#logout').click();
  await page.locator('#choose-coordinator').click();await page.locator('#username').fill('orientacion');await page.locator('#password').fill(generated.orientation.password);await page.locator('#login-terms').check();await page.locator('#login-form button[type=submit]').click();
  await page.locator('#coordinator-results').click();await page.locator('#file-data').setInputFiles(generated.project);await page.locator('#tab-group:not([disabled])').waitFor();await page.locator('#tab-group').click();await page.locator('#export-pdf').click(); await page.locator('#pdf-saved').check();assert.equal(await page.locator('#pdf-terms').isChecked(),false);const previous=downloads.length;
  await page.locator('#pdf-confirm').click();assert.match(await page.locator('#pdf-status').textContent(),/Confirma/);assert.equal(downloads.length,previous);

@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import P from '../../src/protected-project.js';
 import fs from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
@@ -28,7 +29,13 @@ try{
    if(admin){
     await page.locator('#admin-project').click();
     assert.equal(await page.locator('[name=allowed]').count(),2);
-    assert.equal(await page.locator('#admin-secret').inputValue(),'');
+    assert.equal(await page.locator('#admin-secret,#admin-random,#recovery-key').count(),0);
+    await page.locator('#admin-terms').check();
+    await page.locator('#admin-build').click();
+    await page.locator('#admin-credentials-download:visible').waitFor();
+    const waiting=page.waitForEvent('download');await page.locator('#admin-project-download').click();
+    const renewed=await fs.readFile(await (await waiting).path());
+    assert.equal((await P.open(renewed,'orientacion','ViejaDemo')).data.students.length,6);
     await page.locator('.protected-dialog [data-close]').click();
    }else{
     await page.locator('#tab-roster').click();

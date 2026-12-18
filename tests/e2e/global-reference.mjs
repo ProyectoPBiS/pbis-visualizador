@@ -342,18 +342,18 @@ try{
  assert.equal(generated.accounts.length,3);
  const generatedBytes=await fs.readFile(generated.project);
  assert.equal(P.parseFile(generatedBytes).schema,'pbis.protected.v2');
- assert.equal(readAccessAccounts(generated.docx).length,1,'Each saved Word contains only its selected classroom');
- assert.ok(generated.accounts.every(account=>P.validPassword(account.password,'tutor')),'Current classroom passwords use v2 format');
- for(const secret of ['coordinacion_ficticia','Clave ficticia 2026!',generated.recovery,'FRJ508'])assert.equal(generated.docx.includes(Buffer.from(secret)),false,'The tutor Word must not contain coordination or recovery credentials');
+ assert.equal(readAccessAccounts(generated.docx).length,3,'The coordinator Word contains all three selected classrooms');
+ assert.ok(generated.accounts.every(account=>P.validPassword(account.password,'tutor')),'Current classroom passwords are valid');
+ for(const secret of ['coordinacion_ficticia','Clave ficticia 2026!','FRJ508'])assert.equal(generated.docx.includes(Buffer.from(secret)),false,'The tutor Word must not contain coordination or recovery credentials');
  const opened=await P.open(generatedBytes,'coordinacion_ficticia','Clave ficticia 2026!',{coordinator:true});
  const countSnapshot=members=>members.map(row=>({id:row.ID,self:row.bullying_autorreporte,peers:row.bullying_companeros_n,declared:row.bullying_declarado_n,limit:row.bullying_filtro_max_otros,excluded:row.bullying_filtro_excluidos_n}));
  assert.deepEqual(countSnapshot(opened.data.students),countSnapshot(thresholdData.students));
  assert.equal(opened.data.students.filter(row=>row.bullying_companeros_n+(row.bullying_autorreporte==='Sí'?1:0)>=2).length,18);
  assert.deepEqual(opened.data.students.map(row=>row.bullying_red),thresholdData.students.map(row=>row.bullying_red));
- checks.push('v2 administration keeps original raw counts (18/61), nomination edges and metadata in .pbis; recovery confirmed; each Word holds one classroom without coordination/recovery credentials');
+ checks.push('v2 administration keeps original raw counts (18/61), nomination edges and metadata in .pbis; one Word holds the selected classrooms without coordination/recovery credentials');
 
  const generatedInput={name:'proyecto-v2-generado-ficticio.pbis',mimeType:'application/octet-stream',buffer:generatedBytes};
- for(const [name,credentials] of [['clave-elegida-v2',{}],['recuperacion-v2',{username:'ORIENTACIÓN',password:generated.recovery}]]){
+ for(const [name,credentials] of [['clave-elegida-v2',{}],['alias-v2',{username:'ORIENTACIÓN'}]]){
   await fresh();await coordinator(generatedInput,credentials);await centre();await settled();
   await assertMetric(metricKeys[0],{count:3,denominator:60,own:'5 %'});await assertMetric(metricKeys[1],{count:3,denominator:61,own:'4,9 %'});
   await assertDrilldown(metricKeys[1],['F0','F1','F3']);

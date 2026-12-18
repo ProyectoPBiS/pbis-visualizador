@@ -1,13 +1,19 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const P=require('../src/protected-project.js'),fixture=require('./protected-fixture.cjs');
 
-test('new keys require a robust passphrase or a generated credential',async()=>{
- for(const password of [' Mi clave Ágil! 2026 ','abcde'.repeat(20)])assert.equal(P.validPassword(password,'orientador'),true);
- for(const password of ['',null,undefined,123,'x',' ','x'.repeat(100),'FRJ508','abcdefghijklmn','x'.repeat(101)])assert.equal(P.validPassword(password,'orientador'),false);
+test('coordinators reuse their entry password and automatic classroom keys keep the readable format',async()=>{
+ for(const password of [' Mi clave Ágil! 2026 ','abcde'.repeat(20),'x','x'.repeat(100),'abcdefghijklmn'])assert.equal(P.validPassword(password,'orientador'),true);
+ for(const password of ['',null,undefined,123,' ','\t','x'.repeat(101)])assert.equal(P.validPassword(password,'orientador'),false);
  for(const password of ['x','FRJ508',' Mi clave Ágil! 2026 '])assert.equal(P.validPassword(password,'tutor'),false);
- for(let i=0;i<20;i++)assert.equal(P.validPassword(P.password(),'tutor'),true);
+ for(let i=0;i<40;i++){
+  const password=P.classroomPassword(),match=/^([A-Z][a-z]+)\d{2}([A-Z][a-z]+)$/.exec(password);
+  assert.ok(match);assert.notEqual(match[1],match[2]);
+  assert.equal(P.validPassword(password,'tutor'),true);
+  assert.equal(P.validPassword(P.password(),'tutor'),true);
+ }
+ for(const bad of ['Leon12Leon','Leon7Toro','Leon123Toro','Arbol00Oso'])assert.equal(P.validPassword(bad,'tutor'),false);
  const data=fixture.data(),center='Centro 4826';
- await assert.rejects(P.build({data,center,accounts:[{username:'orientacion',password:'x'.repeat(101)}]}),/15 a 100/);
+ await assert.rejects(P.build({data,center,accounts:[{username:'orientacion',password:'x'.repeat(101)}]}),/1 y 100/);
  await assert.rejects(P.build({data,center,accounts:[{username:'orientacion',password:''}]}),/Falta una contraseña/);
  await assert.rejects(P.build({data,center,accounts:[{username:'orientacion',password:'Elegida para pruebas'},{username:'1ESOA',password:'Libre',allowed:[P.classes(data)[0].key]}]}),/contraseña de aula/);
 });
