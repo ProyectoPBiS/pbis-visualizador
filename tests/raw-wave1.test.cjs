@@ -52,11 +52,54 @@ test('administration still rejects conflicting mediation ratings, unknown people
  }
 });
 
-test('administration does not relax duplicate validation for other questions',()=>{
+test('opting into mediation alone does not relax duplicate validation for other questions',()=>{
  for(const field of ['redes1','redes2','beliefs1','beliefs2','bullying','central','popular']){
    const rows=fixture();if(field.startsWith('redes'))rows[0].redes1=rows[0].redes2=null;if(field.startsWith('beliefs'))rows[0].beliefs1=rows[0].beliefs2=null;
    const choice='U2'+(/^(redes|beliefs)/.test(field)?' (Buena relación)':'');rows[0][field]=stamp+choice+' | '+choice;
    assert.throws(()=>W.convert(rows,{deduplicateMediator:true}),/ID repetido/);
+ }
+});
+
+const coordinatorOptions={deduplicateMediator:true,deduplicateRelationships:true};
+for(const field of ['redes1','redes2']){
+ test(field+' counts each target once per respondent and study, retaining sign and intensity',()=>{
+   for(const label of ['Buena relación','Muy buena relación','Mala relación','Muy mala relación']){
+     const rows=fixture();
+     rows[0].redes1=null;
+     rows[0][field]=stamp+'U2 ('+label+') | U3 (Mala relación)';
+     const other=rows.map(r=>({...r,Estudio:'9002'}));
+     const expected=W.convert([...rows,...other]);
+     rows[0][field]+=' | U2 ('+label.toUpperCase().replace('Ó','O')+') | U2 ('+label+')';
+     rows[2].redes1+=' | U2 (Buena relación)';
+     other[0][field]+=' | U3 (Mala relación)';
+     const input=[...rows,...other],before=structuredClone(input);
+     assert.deepEqual(W.convert(input,coordinatorOptions),expected);
+     assert.deepEqual(input,before);
+     assert.throws(()=>W.convert(input),/ID repetido/);
+   }
+ });
+ test(field+' rejects contradictory, missing, invalid, unknown and self ratings',()=>{
+   for(const [text,reason] of [
+     ['U2 (Buena relación) | U2 (Mala relación)',/valoraciones diferentes/],
+     ['U2 (Buena relación) | U2 (Muy buena relación)',/valoraciones diferentes/],
+     ['U2 | U2',/Falta la valoración/],
+     ['U2 (Otra) | U2 (Otra)',/Categoría de relación/],
+     ['U4 (Buena relación) | U4 (Buena relación)',/ID que no existe/],
+     ['U1 (Buena relación) | U1 (Buena relación)',/autonominación/]
+   ]){
+     const rows=fixture();rows[0].redes1=null;rows[0][field]=stamp+text;
+     assert.throws(()=>W.convert(rows,coordinatorOptions),reason);
+   }
+ });
+}
+test('coordinator deduplication never merges question variants or relaxes unrelated fields',()=>{
+ const both=fixture();both[0].redes2=both[0].redes1;
+ assert.throws(()=>W.convert(both,coordinatorOptions),/dos versiones contestadas de redes/);
+ for(const field of ['beliefs1','beliefs2','bullying','central','popular']){
+   const rows=fixture();rows[0].beliefs1=null;
+   const value=field.startsWith('beliefs')?'U2 (Buena relación)':'U2';
+   rows[0][field]=stamp+value+' | '+value;
+   assert.throws(()=>W.convert(rows,coordinatorOptions),/ID repetido/);
  }
 });
 

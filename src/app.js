@@ -102,7 +102,7 @@ function administerProject(){
   if(!/\.(xlsx|xls|pbis)$/i.test(file.name)||file.size>20*1024*1024)throw Error('Selecciona un Excel compatible de hasta 20 MB.');
   return parseFile(file,'admin',()=>ticket===generation&&profile?.role==='orientador');
  },convertSheet:(book,name)=>{let data=rowsFor(book,name),groups=book.sheets.some(s=>s.name==='Grupos')?rowsFor(book,'Grupos'):[];
-  if(window.PbisWave1.isWave1(data)){const converted=window.PbisWave1.convert(data,{deduplicateMediator:true});data=converted.students;groups=converted.groups;}
+  if(window.PbisWave1.isWave1(data)){const converted=window.PbisWave1.convert(data,{deduplicateMediator:true,deduplicateRelationships:true});data=converted.students;groups=converted.groups;}
   return C.validateAndJoin(data,null,groups);
  }});
 }
@@ -536,7 +536,11 @@ if(protectedSession)return;
 if(demoSession&&sourceMode!=='demo')return;
 if(!demoSession&&entryCredentials?.accessMode!=='coordinator'){document.getElementById('import-error').textContent=accessDenied;return;}
 try{let data=rowsFor(books.data,document.getElementById('sheet-data').value),meta=books.data.sheets.some(x=>x.name==='Grupos')?rowsFor(books.data,'Grupos'):[],conversionWarnings=[];
-if(window.PbisWave1?.isWave1(data)){const converted=window.PbisWave1.convert(data,{deduplicateMediator:entryCredentials?.accessMode==='coordinator'});data=converted.students;meta=converted.groups;conversionWarnings=converted.warnings;}
+if(window.PbisWave1?.isWave1(data)){
+ const coordinator=entryCredentials?.accessMode==='coordinator';
+ const converted=window.PbisWave1.convert(data,{deduplicateMediator:coordinator,deduplicateRelationships:coordinator});
+ data=converted.students;meta=converted.groups;conversionWarnings=converted.warnings;
+}
 const all=C.validateAndJoin(data,null,meta);const scoped=C.scopeRows(all.students,profile).map(row=>({...row,Nombre:C.displayName(row.Nombre||row.ID)}));if(!scoped.length)throw Error('No hay estudiantes del curso o aula asignados a esta cuenta. Comprueba las columnas Curso y Grupo (aula).');dataset={students:scoped,groups:all.groups.filter(g=>scoped.some(s=>s.Campus===g.Campus&&s.Curso===g.Curso&&s.Grupo===g.Grupo)),warnings:[...conversionWarnings,...all.warnings]};
 const preferred=scoped.find(row=>row.Nombre==='Ana M.')||scoped[0];selection={center:profile.center||preferred.Campus,course:profile.course||preferred.Curso,group:preferred.Grupo,student:preferred.ID};document.getElementById('import-error').textContent='';document.getElementById('import-status').textContent=`${scoped.length.toLocaleString('es-ES')} estudiantes disponibles para tu perfil. ${dataset.warnings.join(' ')}`;document.getElementById('import-status').className='status success';document.getElementById('import-summary').textContent=`${scoped.length.toLocaleString('es-ES')} estudiantes · ${scoped.some(row=>row.Nombre)?'Con nombres':'Consulta por códigos'}`;document.getElementById('import-details').open=false;document.getElementById('tab-group').disabled=false;document.getElementById('tab-roster').disabled=false;document.getElementById('tab-student').disabled=false;view='group';document.getElementById('main').classList.add('results-mode');changeView(canViewCenter()?'center':'group');document.getElementById(canViewCenter()?'tab-center':'tab-group').focus();registerOrientationConsultation();}
 catch(error){dataset=null;document.getElementById('filters').innerHTML='';document.getElementById('filters').classList.add('hidden');document.getElementById('report-content').innerHTML=empty('Revisa el mensaje de validación y el archivo de datos.');document.getElementById('import-error').textContent=error.message;document.getElementById('import-status').textContent='';document.getElementById('import-details').open=true;}
