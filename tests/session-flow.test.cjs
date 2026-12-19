@@ -484,7 +484,7 @@ test('downloads use the packaged universal ZIP only for the unified website',()=
  assert.match(normal.el('root').innerHTML,/downloads\/PBIS-Windows.zip/);
  assert.match(unified.el('root').innerHTML,/downloads\/PBIS.zip/);
  assert.doesNotMatch(unified.el('root').innerHTML,/downloads\/PBIS-Windows.zip/);
- assert.match(local.el('root').innerHTML,/https:\/\/proyectopbis.github.io\/pbis-visualizador\/downloads\/PBIS-Windows.zip/);
+ assert.match(local.el('root').innerHTML,/https:\/\/pbis\.es\/downloads\/PBIS-Windows.zip/);
 });
 
 test('absence justifications are absent and app feedback contains no pupil data',async()=>{

@@ -30,41 +30,6 @@ menuBtn.addEventListener('click', ()=>{
 });
 mobileMenu.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{mobileMenu.classList.remove('show');menuBtn.setAttribute('aria-expanded',false);}));
 
-/* ---------- FAQ ---------- */
-const faqs = [
-  ["¿Qué es el PBiS?","PBiS es un proyecto de transferencia de conocimiento que ayuda a los centros a mejorar el clima de convivencia y a detectar de forma temprana situaciones de riesgo relacional. Se basa en un cuestionario breve y no intrusivo sobre las relaciones del aula, y ofrece resultados casi inmediatos."],
-  ["¿Qué hago si mi centro quiere participar?","Escríbenos a través del <a href='#contacto'>formulario de contacto</a>. Tu consulta llega al equipo PBIS en soportepbis@gmail.com."],
-  ["¿Cuándo va a tener lugar este proyecto?","En los cursos académicos 2026-2027 y 2027-2028."],
-  ["¿Cuánto tiempo tarda un estudiante en realizar el cuestionario?","Alrededor de 15 minutos."],
-  ["¿Qué se necesita para hacer el cuestionario?","Un dispositivo electrónico, preferiblemente ordenador, y acceso a internet para entrar en la web. También puede responderse desde una tablet o un teléfono móvil."],
-  ["¿Qué formato tienen las listas de los estudiantes?","Las listas se suben en formato Excel, con un formato determinado. Se facilita la plantilla."],
-  ["¿Qué pasa si subo mal una lista de estudiantes?","Las listas pueden subirse y corregirse hasta activar el test; una vez comenzado, no pueden modificarse."],
-  ["¿Cómo reciben los estudiantes sus credenciales?","Al subir las listas, la web genera un documento con usuarios y contraseñas únicos para cada estudiante, que se imprimen y reparten en clase antes de la prueba."],
-  ["¿Qué pasa si un estudiante pierde su credencial?","Pueden volver a generarse o consultarse en la web."],
-  ["¿Qué pasa si un estudiante se sale de la aplicación o se cae la red?","Todas las respuestas dadas quedan guardadas: se puede continuar donde se dejó."],
-  ["¿Quién puede consultar los resultados?","El centro distribuye los accesos a las personas autorizadas. Los proyectos protegidos cifran los datos por aulas. La consulta mediante códigos o apellidos abreviados no convierte los datos en anónimos."],
-  ["¿Y si un estudiante se equivoca?","Se puede reiniciar el test de cada estudiante individualmente, borrando sus respuestas o manteniéndolas para modificarlas."],
-  ["¿Si tengo un problema durante la sesión de recogida de datos, a dónde puedo recurrir?","Se facilita un teléfono de emergencia en el que siempre habrá alguien que pueda ayudar a resolver la incidencia."],
-  ["¿Cuándo tengo acceso a los resultados?","Casi de inmediato: pueden consultarse en la aplicación al día siguiente de la recogida de datos."],
-  ["¿Cómo puedo entender los resultados de mi clase y de mi centro?","Se facilita un manual sencillo de interpretación. También habrá un teléfono para hablar con alguien que ayude en la lectura de la información que proporciona la herramienta."],
-  ["¿Qué debe hacer un profesor, un equipo de orientación o un equipo de dirección con los resultados?","Leerlos con detalle y valorar, desde su propio criterio experto y con el apoyo de las estructuras del centro, si conviene tomar alguna acción educativa. Decidir qué hacer —no hacer nada, hacer seguimiento, adoptar medidas desde la tutoría o desde orientación…— es siempre criterio de cada centro."],
-  ["¿Se pueden consultar las dudas con un experto educativo?","Sí. En caso necesario se tendrá acceso a un experto educativo para resolver dudas sobre la información de PBiS o sobre la toma de decisiones del centro."]
-];
-const faqCol = document.getElementById('faqCol');
-const faqMore = document.createElement('details');
-faqMore.className='faq-more';
-faqMore.innerHTML='<summary><span class="faq-more-open">Ver más</span><span class="faq-more-close">Ver menos</span></summary>';
-faqs.forEach(([q,a],index)=>{
-  const featured=index<2;
-  const item = document.createElement(featured?'section':'details');
-  item.className=featured?'faq-item faq-featured':'faq-item';
-  item.innerHTML = featured
-    ? `<h3 class="faq-q">${q}</h3><div class="faq-a"><p>${a}</p></div>`
-    : `<summary class="faq-q">${q}</summary><div class="faq-a"><p>${a}</p></div>`;
-  (featured?faqCol:faqMore).appendChild(item);
-});
-faqCol.appendChild(faqMore);
-
 /* Legal texts are built from the same documents as the viewer. */
 let legalOpener=null;
 document.querySelectorAll('[data-modal]').forEach(button=>button.addEventListener('click',event=>{

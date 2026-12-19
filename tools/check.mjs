@@ -16,6 +16,7 @@ for(const [command,args] of [
   [process.execPath,['tests/e2e/pdf-permissions.mjs']],
   [process.execPath,['tests/e2e/legacy-access.mjs']],
   [process.execPath,['tests/e2e/response-headers.mjs']],
+  [process.execPath,['tests/e2e/domain.mjs']],
   [process.execPath,['tests/e2e/offline-update.mjs']],
   [process.execPath,['tools/check-private-files.mjs']],
   [process.execPath,['tools/verify-release.mjs']]

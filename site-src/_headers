@@ -9,3 +9,8 @@
   Access-Control-Allow-Origin: *
 /*.html
   Cache-Control: no-cache
+/medicion/*
+  ! X-Frame-Options
+  ! Content-Security-Policy
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'

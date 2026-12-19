@@ -93,6 +93,8 @@ def static_files(root):
     home = read('site/index.html')
     # The portable site is independent from the public landing and its tracker.
     home = re.sub(r'<!--PBIS_ANALYTICS_START-->.*?<!--PBIS_ANALYTICS_END-->', '', home, flags=re.DOTALL)
+    home = home.replace('href="acceso/"', 'href="app.html"').replace('href="demo/"', 'href="app.html#demo"')
+    home = home.replace('href="aislamiento-en-el-aula/"','href="https://pbis.es/aislamiento-en-el-aula/"').replace('href="como-leer-un-sociograma/"','href="https://pbis.es/como-leer-un-sociograma/"')
     home = home.replace('href="PBIS.html', 'href="app.html').replace('href="DEMO.html', 'href="app.html')
     home = home.replace('href="site.css', 'href="assets/site.css').replace('src="site.js', 'src="assets/site.js')
     home = re.sub(r'downloads/PBIS-(?:Windows|macOS|Linux|Universal)\.zip', 'downloads/PBIS.zip', home)

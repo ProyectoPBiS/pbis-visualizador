@@ -14,7 +14,7 @@ test('PBIS branding is consistent in public pages, metadata and download names',
   }
   const home = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
   assert.match(home, /property="og:site_name" content="PBIS"/);
-  assert.match(home, /https:\/\/proyectopbis\.github\.io\/pbis-visualizador\//);
+  assert.match(home, /https:\/\/pbis\.es\//);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'site/downloads/manifest.json')));
   assert.deepEqual(manifest.files.filter(f => f.name.endsWith('.zip')).map(f => f.name),
     ['PBIS-Windows.zip', 'PBIS-macOS.zip', 'PBIS-Linux.zip', 'PBIS-Universal.zip']);

@@ -65,6 +65,7 @@ jobs:
       - name: Probar carga diferida y cifrado PDF
         run: |
           node tests/e2e/response-headers.mjs
+          node tests/e2e/domain.mjs
           node tests/e2e/offline-update.mjs
           node tests/e2e/lazy-resources.mjs
           node tests/e2e/pdf-password.mjs
@@ -79,6 +80,11 @@ jobs:
         run: node tests/e2e/usage-terms.mjs
       - name: Comprobar el contenido permitido de la publicación
         run: npm run verify:release
+      - name: Enlazar la web del dominio conservando las descargas anteriores
+        if: vars.PBIS_DOMAIN_ACTIVE == 'true' && github.repository == 'ProyectoPBiS/pbis-visualizador'
+        env:
+          PBIS_DOMAIN_ACTIVE: 'true'
+        run: node tools/prepare-legacy-site.mjs
       - name: Preparar únicamente el sitio público
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:

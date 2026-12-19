@@ -12,6 +12,11 @@ const server=http.createServer((req,res)=>{
  res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
 try{
  const url=new URL(req.url,'http://localhost'),requested=decodeURIComponent(url.pathname);
+ if(requested==='/medicion/'||requested==='/medicion/index.html'){
+  res.setHeader('Content-Security-Policy',"frame-ancestors 'self'");
+  res.setHeader('X-Frame-Options','SAMEORIGIN');
+ }
+ if(requested==='/downloads/manifest.json')res.setHeader('Access-Control-Allow-Origin','*');
  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);res.end();return;}
  const headers={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'};
  // Optional local preview: only this validated aggregate is exposed, never its folder.
@@ -21,7 +26,8 @@ try{
  }
  const file=path.resolve(root,'.'+requested+(requested.endsWith('/')?'index.html':''));
  if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
+ if(!requested.endsWith('/')&&fs.statSync(file).isDirectory()){res.writeHead(308,{Location:'/'+requested.replace(/^\/+/, '')+'/'+url.search});res.end();return;}
  const stat=fs.statSync(file);if(!stat.isFile())throw Error();
  res.writeHead(200,{...headers,'Content-Type':types[path.extname(file)]||'application/octet-stream','Content-Length':stat.size});
  if(req.method==='HEAD')res.end();else fs.createReadStream(file).pipe(res);
-}catch{res.writeHead(404);res.end('Archivo no encontrado');}}).listen(port,'127.0.0.1',()=>console.log('PBIS web local: http://127.0.0.1:'+server.address().port));
+}catch{res.writeHead(404,{'Content-Type':'text/html; charset=utf-8'});res.end(req.method==='HEAD'?undefined:fs.readFileSync(path.join(root,'404.html')));}}).listen(port,'127.0.0.1',()=>console.log('PBIS web local: http://127.0.0.1:'+server.address().port));

@@ -63,7 +63,7 @@ test('downloadable viewer embeds the same demo without fetching it and web links
   assert.match(viewer,/Cargar datos demo/);
   assert.doesNotMatch(viewer,/window\.PBIS_DEMO=/);
   assert.doesNotMatch(read('site/index.html'),/Explorar demo|DEMO26/);
-  assert.match(read('site/index.html'),/href="DEMO.html#demo"/);
+  assert.match(read('site/index.html'),/href="demo\/"/);
   assert.match(read('release/index.html'),/href="PBIS.html#demo"/);
   assert.ok(fs.existsSync(path.join(root,'site/.nojekyll')));
 });

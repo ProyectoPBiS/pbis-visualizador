@@ -65,7 +65,7 @@ try{
  assert.equal(await page.locator('#report-content').count(),0);
  await page.locator('.offline-access summary').click();
  for(const platform of ['Windows','macOS','Linux']){
-  const download=page.waitForEvent('download');await page.locator('a[href="downloads/PBIS-'+platform+'.zip"]').click();
+  const download=page.waitForEvent('download');await page.locator('a[href="../downloads/PBIS-'+platform+'.zip"]').click();
   const file=path.join(out,'PBIS-'+platform+'.zip');await (await download).saveAs(file);
   assert.deepEqual(await fs.readFile(file),await fs.readFile(path.join(site,'downloads','PBIS-'+platform+'.zip')));
  }

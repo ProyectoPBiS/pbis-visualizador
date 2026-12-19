@@ -39,7 +39,7 @@ test('release verification rejects checksum corruption and unexpected public fil
 });
 test('landing assets and demo data carry fingerprints derived from their bytes',()=>{
   const base=new URL('../site/',import.meta.url),html=fs.readFileSync(new URL('index.html',base),'utf8');
-  for(const name of ['site.css','site.js','assets/ficha-grupo-ejemplo.png']){
+  for(const name of ['site.css','site.js','assets/pbis-social.png']){
     const digest=createHash('sha256').update(fs.readFileSync(new URL(name,base))).digest('hex').slice(0,12);
     assert.ok(html.includes(name+'?v='+digest));
   }

@@ -33,7 +33,7 @@ export function checkAnalyticsIsolation(name,bytes){
 }
 export function verifyRelease(directory=root){
   const read=name=>fs.readFileSync(path.join(directory,name));
-  for(const name of ['site/PBIS.html','site/DEMO.html','release/PBIS.html','release/index.html','direccion-local/PBIS.html','direccion-local/index.html'])
+  for(const name of ['site/PBIS.html','site/DEMO.html','site/demo/index.html','site/acceso/index.html','release/PBIS.html','release/index.html','direccion-local/PBIS.html','direccion-local/index.html'])
     checkAnalyticsIsolation(name,read(name));
   const manifest=JSON.parse(read('site/downloads/manifest.json')),checks=read('site/downloads/SHA256SUMS.txt').toString();
   const names=['PBIS-Windows.zip','PBIS-macOS.zip','PBIS-Linux.zip','PBIS-Universal.zip'];
@@ -56,7 +56,7 @@ export function verifyRelease(directory=root){
       }
     }
   }
-  const allowed=new Set(['_headers','.nojekyll','cookies.html','condiciones.html','index.html','PBIS.html','DEMO.html','demo-data.json','site.css','site.js','assets/ficha-grupo-ejemplo.png','guia.html','proyectos-protegidos.html','prompts-proyectos.html','privacidad.html','metodologia.html','opiniones.html','feedback-datos.html','auditoria.html','prompts.html','downloads/manifest.json','downloads/SHA256SUMS.txt',...names.map(name=>'downloads/'+name)]);
+  const allowed=new Set(['404.html','robots.txt','sitemap.xml','assets/pbis-social.png','demo/index.html','acceso/index.html','aislamiento-en-el-aula/index.html','como-leer-un-sociograma/index.html','_headers','.nojekyll','cookies.html','condiciones.html','index.html','PBIS.html','DEMO.html','demo-data.json','site.css','site.js','assets/ficha-grupo-ejemplo.png','guia.html','proyectos-protegidos.html','prompts-proyectos.html','privacidad.html','metodologia.html','opiniones.html','feedback-datos.html','auditoria.html','prompts.html','downloads/manifest.json','downloads/SHA256SUMS.txt',...names.map(name=>'downloads/'+name)]);
   const workers=JSON.parse(read('site/worker-assets.json'));
   if(JSON.stringify(Object.keys(workers).sort())!==JSON.stringify(['parser','pdf']))throw Error('Recursos de aplicación no previstos.');
   allowed.add('worker-assets.json');
@@ -68,7 +68,7 @@ export function verifyRelease(directory=root){
     checkAnalyticsIsolation(entry.url,source);
     verifyWorkerAsset(kind,entry,source);allowed.add(entry.url);
   }
-  for(const name of ['PBIS.html','DEMO.html']){
+  for(const name of ['PBIS.html','DEMO.html','demo/index.html','acceso/index.html']){
     if(!read('site/'+name).toString().includes('window.PBIS_WORKER_ASSETS='+JSON.stringify(workers)+';'))throw Error('Recursos sin sincronizar: '+name);
   }
   const teamAssets=JSON.parse(read('site-src/equipo-pbis/assets-manifest.json'));
@@ -87,6 +87,12 @@ export function verifyRelease(directory=root){
     }
   }
   walk();
+  for(const name of allowed)if(!fs.existsSync(path.join(directory,'site',name)))throw Error('Falta el recurso '+name);
+  const preview=read('site/assets/pbis-social.png');
+  if(preview.readUInt32BE(0)!==0x89504e47||preview.readUInt32BE(16)!==1200||preview.readUInt32BE(20)!==630)throw Error('Revisa la tarjeta social.');
+  for(const name of ['PBIS.html','acceso/index.html']){
+    if(!read('site/'+name).includes('content="noindex, nofollow"'))throw Error('Falta noindex en el acceso.');
+  }
   return {version:manifest.version,downloads:manifest.files.length,verified:true};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(verifyRelease()));

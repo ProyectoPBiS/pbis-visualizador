@@ -46,7 +46,7 @@ await ctx.route('**/*',async r=>{
   const origin=[base,'https://pbis.es/'].find(home=>url.startsWith(home));
   if(!origin){thirdParty.push(url);return r.abort();}
   const path=new URL(url).pathname.slice(new URL(origin).pathname.length);
-  const local=new URL(path||'index.html',root);
+  const local=new URL(!path||path.endsWith('/')?path+'index.html':path,root);
   if(!local.href.startsWith(root.href))return r.abort();
   return r.fulfill({body:await fs.readFile(local),contentType:({
     html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',jpg:'image/jpeg',png:'image/png',json:'application/json'
@@ -116,7 +116,7 @@ try{
   await p.waitForFunction(()=>document.querySelector('iframe')?.contentDocument.cookie.includes('pbis_ga='));
   const before=thirdParty.length;
   await p.locator('a.private-access').click();
-  await p.waitForURL(base+'PBIS.html');
+  await p.waitForURL(base+'acceso/');
   assert.equal(hits.at(-1),'clic_area_privada');
   await checkViewer();
   await p.goto(base+'DEMO.html');
@@ -127,7 +127,7 @@ try{
   await p.goto(base);
   await p.waitForFunction(()=>document.querySelector('iframe')?.contentWindow.fakeTagReady);
   await p.locator('.hero-cta a').click();
-  await p.waitForURL(base+'DEMO.html#demo');
+  await p.waitForURL(base+'demo/');
   assert.equal(hits.at(-1),'clic_demo');
   await checkViewer();
   // Consent on the main domain must never start analytics in the viewer.
@@ -161,7 +161,7 @@ try{
   const fresh=await ctx.newPage();
   await fresh.goto(base);
   await fresh.locator('a.private-access').click();
-  await fresh.waitForURL(base+'PBIS.html');
+  await fresh.waitForURL(base+'acceso/');
   assert.ok(thirdParty.every(url=>url===loader));
   assert.deepEqual(errors,[]);
   console.log('OK: consent, scope, withdrawal, mobile, test mode, clicks, blocked tag and viewer isolation.');

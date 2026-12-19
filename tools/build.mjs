@@ -1,3 +1,4 @@
+import {origin as publicBase, legacy, canonical, noindex, homeOnline, faqMarkup, publishPages} from './public-pages.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,11 @@ import {workerAsset} from './worker-assets.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 // HTML normalizes CRLF before CSP hashing; hash and embed the same LF bytes.
 const read=async p=>(await fs.readFile(path.join(root,p),'utf8')).replace(/\r\n?/g,'\n');
-const put=(p,data)=>fs.writeFile(path.join(root,p),data);
+const put=async(p,data)=>{
+ const file=path.join(root,p);
+ await fs.mkdir(path.dirname(file),{recursive:true});
+ await fs.writeFile(file,data);
+};
 await fs.mkdir(path.join(root,'site/downloads'),{recursive:true});
 await fs.mkdir(path.join(root,'release'),{recursive:true});
 const hash=s=>createHash('sha256').update(s).digest('base64');
@@ -36,7 +41,7 @@ const css=fontStyles+'\n'+await read('src/app.css')+'\n'+await read('src/feedbac
 const offlineDemoConfig=safeScript('window.PBIS_DEMO_DATA='+JSON.stringify(demo)+';');
 const localVersion=JSON.parse(await read('package.json')).version;
 const updateSource=safeScript((await read('src/offline-update.js')).replace('__PBIS_VERSION__',localVersion));
-const updateURL='https://proyectopbis.github.io/pbis-visualizador/downloads/manifest.json';
+const updateURL=[publicBase,legacy].map(base=>base+'downloads/manifest.json').join(' ');
 const offlineScripts=[scripts[0],offlineDemoConfig,...scripts.slice(1),updateSource];
 const offlinePolicy=policy.replace('connect-src ','connect-src '+updateURL+' ').replace(/script-src [^;]+/,"script-src 'wasm-unsafe-eval' "+offlineScripts.map(s=>"'sha256-"+hash(s)+"'").join(' '));
 const html=(await read('src/app.html')).replace('<!--CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${offlinePolicy}">`).replace('<!--STYLE-->',()=>`<style>${css}</style>`).replace('<!--SCRIPTS-->',()=>offlineScripts.map(s=>`<script>${s}</script>`).join('\n'));
@@ -53,12 +58,13 @@ const teamAssets=await Promise.all(teamManifest.map(async entry=>{
  return {url:'assets/equipo-pbis/'+path.posix.basename(entry.archivo),data,mime:entry.archivo.endsWith('.png')?'image/png':'image/jpeg'};
 }));
 const awaitableFavicon=await read('site-src/assets/pbis-favicon.svg');
-const homeTemplate=(await read('site-src/index.html')).replace('<!--PBIS_TEAM_SECTION-->',()=>teamSection).replace('<!--PBIS_LEGAL_DIALOGS-->',()=>legalDialogs).replace('<!--PBIS_FAVICON-->',()=>`<link rel="icon" href="data:image/svg+xml;base64,${Buffer.from(awaitableFavicon).toString('base64')}">`);
+const questions=JSON.parse(await read('site-src/faqs.json'));
+const homeTemplate=(await read('site-src/index.html')).replace('id="faqCol"></div>',()=>`id="faqCol">${faqMarkup(questions)}</div>`).replace('<!--PBIS_TEAM_SECTION-->',()=>teamSection).replace('<!--PBIS_LEGAL_DIALOGS-->',()=>legalDialogs).replace('<!--PBIS_FAVICON-->',()=>`<link rel="icon" href="data:image/svg+xml;base64,${Buffer.from(awaitableFavicon).toString('base64')}">`);
 const cssFile=fontStyles+'\n'+await read('site-src/site.css')+'\n'+await read('site-src/equipo-pbis/equipo-pbis.css'),jsFile=await read('vendor/d3.v7.8.5.min.js')+'\n'+await read('site-src/site.js')+'\n'+await read('site-src/contact.js');
 const imageBytes=await fs.readFile(path.join(root,'site-src/assets/ficha-grupo-ejemplo.png'));
 // One presentation for web and local use. Embed resources so the downloaded
 // home does not need a server or Internet; only optional web links go online.
-const publicBase='https://proyectopbis.github.io/pbis-visualizador/';
+
 const homePolicy="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src https://formspree.io/f/mqpqrynj; form-action https://formspree.io/f/mqpqrynj; base-uri 'none'; object-src 'none'";
 const localScript=safeScript(jsFile)+'\n;'+updateSource;
 let localHome=(await read('site-src/local-home.html'))
@@ -103,15 +109,23 @@ for(const [kind,entry] of Object.entries(previousWorkers)){
 }
 await put('site/worker-assets.json',JSON.stringify(workerAssets,null,2)+'\n');
 const onlineConfig=config.replace('window.PBIS_PARSER='+JSON.stringify(parser)+';',()=> 'window.PBIS_WORKER_ASSETS='+JSON.stringify(workerAssets)+';');
-const demoScripts=[safeScript(onlineConfig),demoConfig,...scripts.slice(1)];
+async function viewerPage(nested,isDemo){
+ const extra=nested?"window.PBIS_WEB_ROOT='../';window.PBIS_HOME='../';"+(isDemo?"window.PBIS_OPEN_DEMO=true;":""):"";
+ const demoScripts=[safeScript(onlineConfig+extra),nested?demoConfig.replace("'demo-data.json","'../demo-data.json"):demoConfig,...scripts.slice(1)];
 const demoPolicy=policy.replace(/script-src [^;]+/, "script-src 'wasm-unsafe-eval' "+demoScripts.map(s=>"'sha256-"+hash(s)+"'").join(' ')).replace(/connect-src ([^;]+)/,(_,destinations)=>`connect-src 'self' ${destinations==='\'none\''?'':destinations}`.trim());
 const demoHtml=(await read('src/app.html')).replace('<!--CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${demoPolicy}">`).replace('<!--STYLE-->',()=>`<style>${css}</style>`).replace('<!--SCRIPTS-->',()=>demoScripts.map(s=>`<script>${s}</script>`).join('\n')).replace('<title>PBIS · Consulta local</title>','<title>PBiS · Consulta de fichas</title>');
-await put('site/DEMO.html',demoHtml);
-await put('site/PBIS.html',demoHtml);
+ const label=isDemo?'Demo de convivencia escolar con datos simulados':'Acceso al área privada';
+ return demoHtml.replace('<title>PBiS · Consulta de fichas</title>',()=>'<title>PBiS · '+label+'</title>'+canonical(isDemo?'demo/':'acceso/')+(isDemo?'':noindex))
+   .replace('Consulta local de relaciones y convivencia escolar.',isDemo?'Explora las relaciones del aula con los datos simulados de PBiS.':'Acceso de tutoría y coordinación a las fichas del centro.');
+}
+for(const [route,nested,isDemo] of [['DEMO.html',false,true],['PBIS.html',false,false],['demo/index.html',true,true],['acceso/index.html',true,false]]){
+ await put('site/'+route,await viewerPage(nested,isDemo));
+}
 await put('site/.nojekyll','');
 await put('site/_headers',await read('site-src/_headers'));
 const cssUrl='site.css?v='+fingerprint(cssFile),jsUrl='site.js?v='+fingerprint(jsFile);
-const imageUrl='assets/ficha-grupo-ejemplo.png?v='+fingerprint(imageBytes);
+const socialImage=await fs.readFile(path.join(root,'site-src/assets/pbis-social.png'));
+const imageUrl='assets/pbis-social.png?v='+fingerprint(socialImage);
 // The public homepage may embed only its measurement page. No Google script
 // permissions on the homepage, in the private viewer or in offline downloads.
 const onlinePolicy=homePolicy+"; frame-src 'self'";
@@ -119,16 +133,16 @@ const consentScript=await read('site-src/analytics.js');
 const consentUI=(await read('site-src/analytics.html')).replace('analytics.js','analytics.js?v='+fingerprint(consentScript));
 // The portable distribution removes the two online-only consent blocks.
 const onlineOnly=html=>'<!--PBIS_ANALYTICS_START-->'+html+'<!--PBIS_ANALYTICS_END-->';
-const home=homeTemplate.replace('<!--PBIS_HOME_CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${onlinePolicy}">`)
+const home=homeOnline(homeTemplate,questions).replace('<!--PBIS_HOME_CSP-->',()=>`<meta http-equiv="Content-Security-Policy" content="${onlinePolicy}">`)
  .replace('<!--PBIS_MEASUREMENT_SETTINGS-->',onlineOnly('<button type="button" id="analytics-settings" hidden>Configurar cookies</button>'))
  .replace('<!--PBIS_MEASUREMENT-->',()=>onlineOnly(consentUI))
- .replaceAll('site.css',cssUrl).replaceAll('site.js',jsUrl).replaceAll('assets/ficha-grupo-ejemplo.png',imageUrl);
+ .replaceAll('site.css',cssUrl).replaceAll('site.js',jsUrl).replaceAll('assets/pbis-social.png',imageUrl);
 await put('site/analytics.js',consentScript);
 const measureScript=await read('site-src/analytics-frame.js');
 const gaDestinations='https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com';
 const measurePolicy=`default-src 'none'; script-src 'sha256-${hash(measureScript)}' https://www.googletagmanager.com/gtag/js; connect-src ${gaDestinations}; img-src ${gaDestinations}; base-uri 'none'; form-action 'none'`;
 await fs.mkdir(path.join(root,'site/medicion'),{recursive:true});
-await put('site/medicion/index.html',`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${measurePolicy}"><title>PBiS</title><script>${measureScript}</script></html>`);
+await put('site/medicion/index.html',`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${measurePolicy}"><title>PBiS</title>${noindex}<script>${measureScript}</script></html>`);
 await put('site/index.html',home);await put('site/site.css',cssFile);await put('site/site.js',jsFile);
 // Preserve the captured report as a binary asset; text normalization would corrupt it.
 await fs.mkdir(path.join(root,'site/assets'),{recursive:true});
@@ -157,12 +171,14 @@ for(const [file,target,title]of [['PRIVACIDAD.md','privacidad.html','Privacidad'
  await put('release/'+target,page);await put('direccion-local/'+target,page);if(target==='cookies.html')await put('site/'+target,page);offlineDocuments.push(['PBIS/'+target,page]);
 }
 
+const docs=["condiciones.html","cookies.html"];
 for(const [source,target,sourceTitle]of[['PROYECTOS_PROTEGIDOS.md','proyectos-protegidos.html','Proyectos protegidos'],['PROMPTS_ADMINISTRACION_PROYECTOS.md','prompts-proyectos.html','Prompts de proyectos'],['GUIA.md','guia.html','Guía de uso'],['PRIVACIDAD.md','privacidad.html','Privacidad y alcance'],['METODOLOGIA.md','metodologia.html','Metodología'],['OPINIONES.md','opiniones.html','Opiniones'],['FEEDBACK_DATOS.md','feedback-datos.html','Datos de las valoraciones'],['AUDITORIA_PBIS_RADARS_20261016.md','auditoria.html','Auditoría funcional'],['PROMPTS_MEJORA_PILOTO.md','prompts.html','Prompts de mejora y validación']]){
 const historical=/^(PROMPTS_|FEEDBACK_DATOS|AUDITORIA_)/.test(source),title=historical?'Guía de uso':sourceTitle;
 const text=await read('docs/'+(historical?'GUIA.md':source));
-await put('site/'+target,`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · PBIS</title><link rel="stylesheet" href="${cssUrl}"><style>.document{max-width:850px;margin:40px auto;padding:20px 28px 80px}.document h1{font:650 42px system-ui;line-height:1.05;margin:40px 0}.document h2{font:650 28px system-ui;margin:35px 0 15px}.document h3{margin:25px 0 10px}.document p{line-height:1.75;margin:12px 0;color:var(--muted)}.document pre{overflow:auto;padding:14px;background:var(--lilac);border-radius:8px;font-size:12px;line-height:1.7}.document pre code{padding:0}.document code{background:var(--lilac);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}.back{font-size:13px;font-weight:bold}</style><main class="document"><a class="back" href="index.html">← PBIS · Volver a la web</a>${markdown(text)}</main></html>`);
+docs.push(target);
+ await put('site/'+target,`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · PBIS</title><link rel="stylesheet" href="${cssUrl}"><style>.document{max-width:850px;margin:40px auto;padding:20px 28px 80px}.document h1{font:650 42px system-ui;line-height:1.05;margin:40px 0}.document h2{font:650 28px system-ui;margin:35px 0 15px}.document h3{margin:25px 0 10px}.document p{line-height:1.75;margin:12px 0;color:var(--muted)}.document pre{overflow:auto;padding:14px;background:var(--lilac);border-radius:8px;font-size:12px;line-height:1.7}.document pre code{padding:0}.document code{background:var(--lilac);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}.back{font-size:13px;font-weight:bold}</style><main class="document"><a class="back" href="index.html">← PBIS · Volver a la web</a>${markdown(text)}</main></html>`);
 }
-const provenance=`Portada: D3 7.8.5 (ISC) y tipografía Space Grotesk (SIL OFL), distribuidos localmente con sus licencias.\n\nCifrado PDF: qpdf 12.4.2 vía @soulehshaikh99/qpdf-wasm 0.4.1.\nOrigen: https://github.com/soulehshaikh99/qpdf-wasm\nLicencias y avisos en LICENSE-qpdf.txt. AES-256, PDF Standard Security Handler R6.\n\nPDF local: jsPDF 4.2.1, licencia MIT adjunta.\nOrigen: https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js\nSHA-256: e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54\n\nPBIS LOCAL 0.14.1 — COMPONENTES\n\nCódigo de la aplicación: fuentes en src y tools del proyecto PBIS.\nLector Excel: SheetJS Community Edition 0.20.3.\nOrigen: https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js\nDocumentación: https://docs.sheetjs.com/docs/getting-started/installation/standalone/\nLicencia Apache 2.0 adjunta.\nSHA-256 del lector: ${createHash('sha256').update(await read('vendor/xlsx.full.min.js')).digest('hex')}\n\nLa distribución incluye solo el ejemplo sintético incorporado, nunca archivos cargados por usuarios.\nLas cuentas de evaluación se incluyen en el programa. No usarlas como control de seguridad para datos reales.\nEl titular del producto debe determinar la licencia comercial, titularidad y condiciones antes de comercializar.\n`;
+const provenance=`Portada: D3 7.8.5 (ISC) y tipografía Space Grotesk (SIL OFL), distribuidos localmente con sus licencias.\n\nCifrado PDF: qpdf 12.4.2 vía @soulehshaikh99/qpdf-wasm 0.4.1.\nOrigen: https://github.com/soulehshaikh99/qpdf-wasm\nLicencias y avisos en LICENSE-qpdf.txt. AES-256, PDF Standard Security Handler R6.\n\nPDF local: jsPDF 4.2.1, licencia MIT adjunta.\nOrigen: https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js\nSHA-256: e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54\n\nPBIS LOCAL 0.14.2 — COMPONENTES\n\nCódigo de la aplicación: fuentes en src y tools del proyecto PBIS.\nLector Excel: SheetJS Community Edition 0.20.3.\nOrigen: https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js\nDocumentación: https://docs.sheetjs.com/docs/getting-started/installation/standalone/\nLicencia Apache 2.0 adjunta.\nSHA-256 del lector: ${createHash('sha256').update(await read('vendor/xlsx.full.min.js')).digest('hex')}\n\nLa distribución incluye solo el ejemplo sintético incorporado, nunca archivos cargados por usuarios.\nLas cuentas de evaluación se incluyen en el programa. No usarlas como control de seguridad para datos reales.\nEl titular del producto debe determinar la licencia comercial, titularidad y condiciones antes de comercializar.\n`;
 await put('release/COMPONENTES.txt',provenance);
 const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 function crc32(buffer){let crc=0xffffffff;for(const b of buffer)crc=crcTable[(crc^b)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
@@ -191,3 +207,6 @@ await put('release/manifest.json',JSON.stringify(manifest,null,2));
 console.log(JSON.stringify({appBytes:Buffer.byteLength(html),downloads:manifest.files.map(f=>({name:f.name,bytes:f.size}))},null,2));
 
 
+
+await put('site/assets/pbis-social.png',socialImage);
+await publishPages({read,put,css:cssUrl,docs});

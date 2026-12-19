@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  const current='__PBIS_VERSION__';
- const base='https://proyectopbis.github.io/pbis-visualizador/downloads/';
+ const sources=['https://pbis.es/downloads/','https://proyectopbis.github.io/pbis-visualizador/downloads/'];
  const panel=document.createElement('aside');
  panel.id='pbis-updates';
  panel.setAttribute('aria-label','Actualizaciones de PBiS');
@@ -31,16 +31,26 @@
   if(checking)return;
   label.hidden=skip.hidden=false;link.hidden=true;skip.textContent='Cerrar';
   find.disabled=true;const c=new AbortController();checking=c;
-  const timer=setTimeout(()=>c.abort(),8000);
   label.textContent='Consultando la versión publicada…';
   try{
-   const r=await fetch(base+'manifest.json',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:c.signal});
-   if(!r.ok||Number(r.headers.get('content-length'))>65536)throw Error();
-   const body=await r.text();if(body.length>65536)throw Error();
-   const m=JSON.parse(body),remote=parse(m.version),local=parse(current);
-   if(!remote||!local||!Array.isArray(m.files))throw Error();
-   const zip=m.files.find(f=>f?.name==='PBIS-Universal.zip'&&/^[a-f0-9]{64}$/.test(f.sha256)&&Number.isSafeInteger(f.size)&&f.size>0);
-   if(!zip)throw Error();
+   let base,m,remote;
+   const local=parse(current);
+   for(const source of sources){
+    if(c.signal.aborted)return;
+    const attempt=new AbortController(),abort=()=>attempt.abort();
+    const timer=setTimeout(abort,6000);
+    c.signal.addEventListener('abort',abort,{once:true});
+    try{
+     const r=await fetch(source+'manifest.json',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:attempt.signal});
+     if(!r.ok||Number(r.headers.get('content-length'))>65536)continue;
+     const body=await r.text();if(body.length>65536)continue;
+     const info=JSON.parse(body),version=parse(info?.version);
+     if(!version||!Array.isArray(info.files)||!info.files.some(f=>f?.name==='PBIS-Universal.zip'&&/^[a-f0-9]{64}$/.test(f.sha256)&&Number.isSafeInteger(f.size)&&f.size>0))continue;
+     base=source;m=info;remote=version;break;
+    }catch{if(c.signal.aborted)return;}
+    finally{clearTimeout(timer);c.signal.removeEventListener('abort',abort);}
+   }
+   if(!base||!local)throw Error();
    if(c!==checking)return;
    const diff=remote.findIndex((n,i)=>n!==local[i]);
    if(diff>=0&&remote[diff]>local[diff]){
@@ -48,7 +58,7 @@
     link.href=base+'PBIS-Universal.zip';link.hidden=false;
    }else label.textContent='PBiS '+current+' · No hay una versión más reciente.';
   }catch{if(c===checking)label.textContent='No se pudo comprobar la versión. Puedes seguir trabajando sin conexión.';}
-  finally{clearTimeout(timer);if(c===checking){checking=null;find.disabled=false;find.textContent='Volver a comprobar';}}
+  finally{if(c===checking){checking=null;find.disabled=false;find.textContent='Volver a comprobar';}}
  };
  window.addEventListener('pagehide',cancel);
 })();

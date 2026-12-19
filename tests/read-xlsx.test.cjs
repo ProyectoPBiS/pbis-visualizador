@@ -101,7 +101,8 @@ test('delivered source relationships contain no duplicates, self-links or unknow
 });
 test('built inline scripts compile and exactly match current sources, including literal replacement tokens', async () => {
   const html = source('release/PBIS.html');
-  assert.equal(source('site/PBIS.html'), source('site/DEMO.html'));
+  const logic=page=>source(page).split('<body>')[1];
+  assert.ok(logic('site/PBIS.html')&&logic('site/PBIS.html')===logic('site/DEMO.html'));
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
   assert.equal(scripts.length, 32);
   const safeScript = script => script.replace(/<\/script/gi, '<\\/script');
@@ -129,7 +130,7 @@ test('built Content Security Policy hashes match script bytes and restrict conne
   const hashes = [...policy[1].matchAll(/'sha256-([^']+)'/g)].map(match => match[1]);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
   assert.deepEqual(hashes, scripts.map(script => crypto.createHash('sha256').update(script).digest('base64')));
-  assert.ok(policy[1].includes('connect-src https://proyectopbis.github.io/pbis-visualizador/downloads/manifest.json '+(process.env.PBIS_BATCH_ENDPOINT || 'https://formspree.io/f/mvkgydrn'))); assert.match(policy[1], /form-action 'none'/);
+  assert.ok(policy[1].includes('connect-src https://pbis.es/downloads/manifest.json https://proyectopbis.github.io/pbis-visualizador/downloads/manifest.json '+(process.env.PBIS_BATCH_ENDPOINT || 'https://formspree.io/f/mvkgydrn'))); assert.match(policy[1], /form-action 'none'/);
   assert.doesNotMatch(policy[1], /'unsafe-eval'|script-src[^;]*'unsafe-inline'/);
   assert.doesNotMatch(html, /<script[^>]+src=/i);
 });
